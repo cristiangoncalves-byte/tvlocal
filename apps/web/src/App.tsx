@@ -12,6 +12,9 @@ import {
   MultiStreamModal,
   type WebDualStreamCloseResult,
 } from './components/MultiStreamModal';
+import { CinemaAmbientLayout } from './components/layouts/CinemaAmbientLayout';
+import { StudioDeckLayout } from './components/layouts/StudioDeckLayout';
+import { BentoEditorialLayout } from './components/layouts/BentoEditorialLayout';
 
 export function App() {
   const store = useIptvStore();
@@ -87,95 +90,116 @@ export function App() {
   const isExpanded = Boolean(store.activeChannel) && store.playerSizeMode === 'expanded';
   const hideEpgForLarge = store.playerSizeMode !== 'normal';
 
+  const layoutProps = {
+    store,
+    playerRef,
+    multiStreamOpen,
+    onOpenModal: openModal,
+    onOpenSettings: () => setSettingsOpen(true),
+    onOpenMultiStream: handleOpenMultiStream,
+    onZap: handleZap,
+    onCyclePlayerSize: handleCyclePlayerSize,
+  };
+
   return (
-    <div className={`app-shell ${isExpanded ? 'expanded-player' : ''}`}>
-      {!isExpanded && (
-        <Sidebar
-          section={store.section}
-          onSelectSection={store.setSection}
-          categories={store.categories}
-          selectedCategory={store.selectedCategory}
-          onSelectCategory={store.setSelectedCategory}
-          onOpenAddModal={() => openModal('m3u_url')}
-          onOpenMultiStream={handleOpenMultiStream}
-          onOpenSettings={() => setSettingsOpen(true)}
-        />
-      )}
+    <>
+      {store.layoutMode === 'cinema' ? (
+        <CinemaAmbientLayout {...layoutProps} />
+      ) : store.layoutMode === 'studio' ? (
+        <StudioDeckLayout {...layoutProps} />
+      ) : store.layoutMode === 'bento' ? (
+        <BentoEditorialLayout {...layoutProps} />
+      ) : (
+        <div className={`app-shell ${isExpanded ? 'expanded-player' : ''}`}>
+          {!isExpanded && (
+            <Sidebar
+              section={store.section}
+              onSelectSection={store.setSection}
+              categories={store.categories}
+              selectedCategory={store.selectedCategory}
+              onSelectCategory={store.setSelectedCategory}
+              onOpenAddModal={() => openModal('m3u_url')}
+              onOpenMultiStream={handleOpenMultiStream}
+              onOpenSettings={() => setSettingsOpen(true)}
+            />
+          )}
 
-      <main className="main-content">
-        {store.statusMessage && (
-          <div className="toast-banner">
-            <span>{store.statusMessage}</span>
-            <button type="button" onClick={() => store.setStatusMessage(null)}>
-              Fechar
-            </button>
-          </div>
-        )}
-
-        {store.channels.length === 0 ? (
-          <div className="welcome-hero">
-            <div className="welcome-icon">
-              <Tv size={48} />
-            </div>
-            <h2>Bem-vindo ao TV Local</h2>
-            <p>
-              Importe sua playlist M3U/M3U8, conecte um servidor Xtream Codes ou carregue os streams
-              públicos de demonstração para testar agora mesmo.
-            </p>
-            <div className="welcome-actions">
-              <button type="button" className="btn btn-primary" onClick={store.addDemoPlaylist}>
-                <Sparkles size={16} /> Testar com Lista Demo
-              </button>
-              <button type="button" className="btn btn-secondary" onClick={() => openModal('m3u_url')}>
-                <Plus size={16} /> Adicionar M3U / Xtream
-              </button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className={`stage-grid ${hideEpgForLarge ? 'stage-full' : ''}`}>
-              <VideoPlayer
-                ref={playerRef}
-                channel={store.activeChannel}
-                epg={store.epg}
-                isFavorite={store.activeChannel ? store.favoriteSet.has(store.activeChannel.id) : false}
-                externalPaused={multiStreamOpen}
-                playerSizeMode={store.playerSizeMode}
-                videoContentFit={store.videoContentFit}
-                forceLandscapeFullscreen={store.forceLandscapeFullscreen}
-                onToggleFavorite={store.toggleFavorite}
-                onZap={handleZap}
-                onCyclePlayerSize={handleCyclePlayerSize}
-                onToggleVideoFit={() =>
-                  store.setVideoContentFit(store.videoContentFit === 'contain' ? 'cover' : 'contain')
-                }
-                onOpenMultiStream={handleOpenMultiStream}
-              />
-              {!hideEpgForLarge && (
-                <EpgPanel
-                  channel={store.activeChannel}
-                  epg={store.epg}
-                  onOpenEpgImport={() => openModal('epg')}
-                />
-              )}
-            </div>
-
-            {!isExpanded && (
-              <ChannelGrid
-                channels={store.filteredChannels}
-                activeChannelId={store.activeChannel?.id}
-                epg={store.epg}
-                favoriteSet={store.favoriteSet}
-                searchQuery={store.searchQuery}
-                searchSuggestion={store.searchSuggestion}
-                onSearchChange={store.setSearchQuery}
-                onPlayChannel={store.playChannel}
-                onToggleFavorite={store.toggleFavorite}
-              />
+          <main className="main-content">
+            {store.statusMessage && (
+              <div className="toast-banner">
+                <span>{store.statusMessage}</span>
+                <button type="button" onClick={() => store.setStatusMessage(null)}>
+                  Fechar
+                </button>
+              </div>
             )}
-          </>
-        )}
-      </main>
+
+            {store.channels.length === 0 ? (
+              <div className="welcome-hero">
+                <div className="welcome-icon">
+                  <Tv size={48} />
+                </div>
+                <h2>Bem-vindo ao TV Local</h2>
+                <p>
+                  Importe sua playlist M3U/M3U8, conecte um servidor Xtream Codes ou carregue os streams
+                  públicos de demonstração para testar agora mesmo.
+                </p>
+                <div className="welcome-actions">
+                  <button type="button" className="btn btn-primary" onClick={store.addDemoPlaylist}>
+                    <Sparkles size={16} /> Testar com Lista Demo
+                  </button>
+                  <button type="button" className="btn btn-secondary" onClick={() => openModal('m3u_url')}>
+                    <Plus size={16} /> Adicionar M3U / Xtream
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className={`stage-grid ${hideEpgForLarge ? 'stage-full' : ''}`}>
+                  <VideoPlayer
+                    ref={playerRef}
+                    channel={store.activeChannel}
+                    epg={store.epg}
+                    isFavorite={store.activeChannel ? store.favoriteSet.has(store.activeChannel.id) : false}
+                    externalPaused={multiStreamOpen}
+                    playerSizeMode={store.playerSizeMode}
+                    videoContentFit={store.videoContentFit}
+                    forceLandscapeFullscreen={store.forceLandscapeFullscreen}
+                    onToggleFavorite={store.toggleFavorite}
+                    onZap={handleZap}
+                    onCyclePlayerSize={handleCyclePlayerSize}
+                    onToggleVideoFit={() =>
+                      store.setVideoContentFit(store.videoContentFit === 'contain' ? 'cover' : 'contain')
+                    }
+                    onOpenMultiStream={handleOpenMultiStream}
+                  />
+                  {!hideEpgForLarge && (
+                    <EpgPanel
+                      channel={store.activeChannel}
+                      epg={store.epg}
+                      onOpenEpgImport={() => openModal('epg')}
+                    />
+                  )}
+                </div>
+
+                {!isExpanded && (
+                  <ChannelGrid
+                    channels={store.filteredChannels}
+                    activeChannelId={store.activeChannel?.id}
+                    epg={store.epg}
+                    favoriteSet={store.favoriteSet}
+                    searchQuery={store.searchQuery}
+                    searchSuggestion={store.searchSuggestion}
+                    onSearchChange={store.setSearchQuery}
+                    onPlayChannel={store.playChannel}
+                    onToggleFavorite={store.toggleFavorite}
+                  />
+                )}
+              </>
+            )}
+          </main>
+        </div>
+      )}
 
       <PlaylistModal
         isOpen={modalOpen}
@@ -201,10 +225,14 @@ export function App() {
         isOpen={settingsOpen}
         sources={store.sources}
         theme={store.theme}
+        layoutMode={store.layoutMode}
+        bentoDarkMode={store.bentoDarkMode}
         isLoading={store.isLoading}
         playerSizeMode={store.playerSizeMode}
         videoContentFit={store.videoContentFit}
         forceLandscapeFullscreen={store.forceLandscapeFullscreen}
+        onChangeLayoutMode={store.setLayoutMode}
+        onToggleBentoDarkMode={store.setBentoDarkMode}
         onChangePlayerSizeMode={store.setPlayerSizeMode}
         onChangeVideoContentFit={store.setVideoContentFit}
         onToggleForceLandscapeFullscreen={store.setForceLandscapeFullscreen}
@@ -224,7 +252,7 @@ export function App() {
         forceLandscapeFullscreen={store.forceLandscapeFullscreen}
         onClose={handleCloseMultiStream}
       />
-    </div>
+    </>
   );
 }
 export default App;

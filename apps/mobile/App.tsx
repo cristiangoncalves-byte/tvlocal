@@ -24,6 +24,7 @@ import * as Sharing from 'expo-sharing';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import {
+  DEFAULT_APP_LAYOUT,
   buildXtreamXmltvUrl,
   createDemoPlaylist,
   DEFAULT_APP_THEME,
@@ -35,6 +36,7 @@ import {
   parseXmltv,
   tryInferXtreamFromPlaylistUrl,
   tryInferXtreamFromStreamUrl,
+  type AppLayoutMode,
   type AppThemeSettings,
   type Channel,
   type EpgMap,
@@ -62,6 +64,8 @@ interface PersistedMobileMeta {
   favorites: string[];
   recents: string[];
   theme?: AppThemeSettings;
+  layoutMode?: AppLayoutMode;
+  bentoDarkMode?: boolean;
   playerSizeMode?: MobilePlayerSizeMode;
   videoContentFit?: MobileVideoFit;
   forceLandscapeFullscreen?: boolean;
@@ -109,6 +113,8 @@ export default function App() {
   const [recents, setRecents] = useState<string[]>([]);
   const [epg, setEpg] = useState<EpgMap>({});
   const [theme, setTheme] = useState<AppThemeSettings>(DEFAULT_APP_THEME);
+  const [layoutMode, setLayoutMode] = useState<AppLayoutMode>(DEFAULT_APP_LAYOUT);
+  const [bentoDarkMode, setBentoDarkMode] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   const { width: winWidth, height: winHeight } = useWindowDimensions();
@@ -250,6 +256,8 @@ export default function App() {
           if (Array.isArray(meta.favorites)) setFavorites(meta.favorites);
           if (Array.isArray(meta.recents)) setRecents(meta.recents);
           if (meta.theme) setTheme(meta.theme);
+          if (meta.layoutMode) setLayoutMode(meta.layoutMode);
+          if (typeof meta.bentoDarkMode === 'boolean') setBentoDarkMode(meta.bentoDarkMode);
           if (meta.playerSizeMode) setPlayerSizeMode(meta.playerSizeMode);
           if (meta.videoContentFit) setVideoContentFit(meta.videoContentFit);
           if (typeof meta.forceLandscapeFullscreen === 'boolean') {
@@ -301,6 +309,8 @@ export default function App() {
         favorites,
         recents,
         theme,
+        layoutMode,
+        bentoDarkMode,
         playerSizeMode,
         videoContentFit,
         forceLandscapeFullscreen,
@@ -312,6 +322,8 @@ export default function App() {
     favorites,
     recents,
     theme,
+    layoutMode,
+    bentoDarkMode,
     playerSizeMode,
     videoContentFit,
     forceLandscapeFullscreen,
@@ -951,6 +963,68 @@ export default function App() {
   };
 
   const activeGuide = activeChannel ? getNowAndNextPrograms(epg, activeChannel) : { upcoming: [] };
+  const isLightMode = layoutMode === 'bento' && !bentoDarkMode;
+
+  const ui = useMemo(() => {
+    if (layoutMode === 'cinema') {
+      return {
+        bg: '#050507',
+        surface: '#111116',
+        card: '#1f1c18',
+        accent: '#f59e0b',
+        text: '#fafaf9',
+        muted: '#a8a29e',
+        border: 'rgba(255,255,255,0.14)',
+        subAccent: '#fcd34d',
+      };
+    }
+    if (layoutMode === 'studio') {
+      return {
+        bg: '#0d1117',
+        surface: '#161b22',
+        card: '#1f2630',
+        accent: '#10b981',
+        text: '#e6edf3',
+        muted: '#8b949e',
+        border: '#262c36',
+        subAccent: '#22d3ee',
+      };
+    }
+    if (layoutMode === 'bento') {
+      return bentoDarkMode
+        ? {
+            bg: '#121110',
+            surface: '#1c1a18',
+            card: '#262320',
+            accent: '#f97316',
+            text: '#fafaf9',
+            muted: '#a8a29e',
+            border: 'rgba(255,255,255,0.1)',
+            subAccent: '#fdba74',
+          }
+        : {
+            bg: '#f6f4ef',
+            surface: '#ffffff',
+            card: '#f2efe9',
+            accent: '#ea580c',
+            text: '#111827',
+            muted: '#6b7280',
+            border: 'rgba(17,24,39,0.1)',
+            subAccent: '#ea580c',
+          };
+    }
+    return {
+      bg: theme.bg,
+      surface: theme.surface,
+      card: theme.card,
+      accent: theme.accent,
+      text: '#f8fafc',
+      muted: '#94a3b8',
+      border: '#1e293b',
+      subAccent: '#93c5fd',
+    };
+  }, [layoutMode, bentoDarkMode, theme]);
+
   const isExpandedPlayer = Boolean(activeChannel) && playerSizeMode === 'expanded';
   const topInset = isLandscape
     ? 4
@@ -972,7 +1046,7 @@ export default function App() {
     <View
       style={[
         styles.playerBox,
-        { backgroundColor: theme.surface },
+        { backgroundColor: ui.surface, borderColor: ui.border, borderWidth: isLightMode ? 1 : 0 },
         isExpandedPlayer && { flex: 1, marginBottom: 0, borderRadius: 0 },
         isLandscape && !isExpandedPlayer && { flex: playerSizeMode === 'large' ? 1.55 : 1.15, marginBottom: 0 },
       ]}
@@ -1011,19 +1085,19 @@ export default function App() {
       {(!isExpandedPlayer || fullscreenControlsVisible) && (
       <View style={[styles.playerInfo, (isExpandedPlayer || isLandscape) && styles.playerInfoCompact]}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <Text style={[styles.playerChannelName, { flex: 1 }]} numberOfLines={1}>
+          <Text style={[styles.playerChannelName, { flex: 1, color: ui.text }]} numberOfLines={1}>
             {activeChannel.name}
           </Text>
           {!isExpandedPlayer && (
             <Pressable onPress={() => setShowEpgDetails((v) => !v)}>
-              <Text style={[styles.epgToggleLink, { color: theme.accent }]}>
+              <Text style={[styles.epgToggleLink, { color: ui.accent }]}>
                 {showEpgDetails ? 'Ocultar EPG' : 'Ver EPG'}
               </Text>
             </Pressable>
           )}
         </View>
         {!isExpandedPlayer && (
-          <Text style={styles.playerEpgText} numberOfLines={1}>
+          <Text style={[styles.playerEpgText, { color: ui.subAccent }]} numberOfLines={1}>
             {activeGuide.current
               ? `Agora: ${activeGuide.current.title}`
               : activeChannel.group}
@@ -1032,50 +1106,51 @@ export default function App() {
 
         <View style={styles.transportRow}>
           <Pressable
-            style={[styles.ctrlBtn, { backgroundColor: theme.card }]}
+            style={[styles.ctrlBtn, { backgroundColor: ui.card }]}
             onPress={() => (isPlaying ? player.pause() : player.play())}
           >
-            <Text style={styles.ctrlBtnText}>{isPlaying ? '⏸' : '▶'}</Text>
+            <Text style={[styles.ctrlBtnText, { color: ui.text }]}>{isPlaying ? '⏸' : '▶'}</Text>
           </Pressable>
           <Pressable
-            style={[styles.ctrlBtn, { backgroundColor: theme.card }]}
+            style={[styles.ctrlBtn, { backgroundColor: ui.card }]}
             onPress={handleReloadActiveStream}
           >
-            <Text style={styles.ctrlBtnText}>🔄</Text>
+            <Text style={[styles.ctrlBtnText, { color: ui.text }]}>🔄</Text>
           </Pressable>
           {activeChannel.kind !== 'live' && (
             <>
               <Pressable
-                style={[styles.ctrlBtn, { backgroundColor: theme.card }]}
+                style={[styles.ctrlBtn, { backgroundColor: ui.card }]}
                 onPress={() => {
                   player.currentTime = Math.max(0, player.currentTime - 10);
                 }}
               >
-                <Text style={styles.ctrlBtnText}>-10s</Text>
+                <Text style={[styles.ctrlBtnText, { color: ui.text }]}>-10s</Text>
               </Pressable>
               <Pressable
-                style={[styles.ctrlBtn, { backgroundColor: theme.card }]}
+                style={[styles.ctrlBtn, { backgroundColor: ui.card }]}
                 onPress={() => {
                   player.currentTime = player.currentTime + 10;
                 }}
               >
-                <Text style={styles.ctrlBtnText}>+10s</Text>
+                <Text style={[styles.ctrlBtnText, { color: ui.text }]}>+10s</Text>
               </Pressable>
               <Pressable
-                style={[styles.ctrlBtn, { backgroundColor: theme.card }]}
+                style={[styles.ctrlBtn, { backgroundColor: ui.card }]}
                 onPress={handleCycleSpeed}
               >
-                <Text style={styles.ctrlBtnText}>{SPEEDS[speedIndex]}x</Text>
+                <Text style={[styles.ctrlBtnText, { color: ui.text }]}>{SPEEDS[speedIndex]}x</Text>
               </Pressable>
             </>
           )}
           <Pressable
-            style={[styles.ctrlBtn, { backgroundColor: theme.card }]}
+            style={[styles.ctrlBtn, { backgroundColor: ui.card }]}
             onPress={() => toggleFavorite(activeChannel.id)}
           >
             <Text
               style={[
                 styles.ctrlBtnText,
+                { color: ui.text },
                 favoriteSet.has(activeChannel.id) && { color: '#f59e0b' },
               ]}
             >
@@ -1085,84 +1160,86 @@ export default function App() {
           <Pressable
             style={[
               styles.ctrlBtn,
-              { backgroundColor: playerSizeMode === 'normal' ? theme.card : theme.accent },
+              { backgroundColor: playerSizeMode === 'normal' ? ui.card : ui.accent },
             ]}
             onPress={handleCyclePlayerSize}
           >
-            <Text style={styles.ctrlBtnText}>{playerSizeLabel}</Text>
+            <Text style={[styles.ctrlBtnText, { color: playerSizeMode === 'normal' ? ui.text : '#fff' }]}>
+              {playerSizeLabel}
+            </Text>
           </Pressable>
           <Pressable
             style={[
               styles.ctrlBtn,
-              { backgroundColor: videoContentFit === 'cover' ? theme.accent : theme.card },
+              { backgroundColor: videoContentFit === 'cover' ? ui.accent : ui.card },
             ]}
             onPress={() => setVideoContentFit((f) => (f === 'contain' ? 'cover' : 'contain'))}
           >
-            <Text style={styles.ctrlBtnText}>
+            <Text style={[styles.ctrlBtnText, { color: videoContentFit === 'cover' ? '#fff' : ui.text }]}>
               {videoContentFit === 'cover' ? '⬌ Ajustar' : '⬌ Preencher'}
             </Text>
           </Pressable>
           <Pressable
             style={[
               styles.ctrlBtn,
-              { backgroundColor: forceLandscape ? theme.accent : theme.card },
+              { backgroundColor: forceLandscape ? ui.accent : ui.card },
             ]}
             onPress={handleToggleForceLandscape}
           >
-            <Text style={styles.ctrlBtnText}>
+            <Text style={[styles.ctrlBtnText, { color: forceLandscape ? '#fff' : ui.text }]}>
               {forceLandscape ? '↻ Horizontal ON' : '↻ Horizontal'}
             </Text>
           </Pressable>
           <Pressable
             style={[
               styles.ctrlBtn,
-              { backgroundColor: isExpandedPlayer ? theme.accent : theme.card },
+              { backgroundColor: isExpandedPlayer ? ui.accent : ui.card },
             ]}
             onPress={handleEnterFullscreen}
           >
-            <Text style={styles.ctrlBtnText}>
+            <Text style={[styles.ctrlBtnText, { color: isExpandedPlayer ? '#fff' : ui.text }]}>
               {isExpandedPlayer ? '⤡ Sair Tela Cheia' : '⛶ Tela Cheia'}
             </Text>
           </Pressable>
           {isExpandedPlayer && (
             <Pressable
-              style={[styles.ctrlBtn, { backgroundColor: theme.card }]}
+              style={[styles.ctrlBtn, { backgroundColor: ui.card }]}
               onPress={() => setFullscreenControlsVisible(false)}
             >
-              <Text style={styles.ctrlBtnText}>👁 Ocultar</Text>
+              <Text style={[styles.ctrlBtnText, { color: ui.text }]}>👁 Ocultar</Text>
             </Pressable>
           )}
           {isExpandedPlayer && (
             <Pressable
-              style={[styles.ctrlBtn, { backgroundColor: theme.card }]}
+              style={[styles.ctrlBtn, { backgroundColor: ui.card }]}
               onPress={handleOpenDualStream}
             >
-              <Text style={styles.ctrlBtnText}>⊞ 2 Telas</Text>
+              <Text style={[styles.ctrlBtnText, { color: ui.text }]}>⊞ 2 Telas</Text>
             </Pressable>
           )}
           <Pressable
-            style={[styles.ctrlBtn, { backgroundColor: theme.card }]}
+            style={[styles.ctrlBtn, { backgroundColor: ui.card }]}
             onPress={handleCloseActivePlayer}
           >
-            <Text style={[styles.ctrlBtnText, { color: '#fca5a5' }]}>✕</Text>
+            <Text style={[styles.ctrlBtnText, { color: isLightMode ? '#dc2626' : '#fca5a5' }]}>✕</Text>
           </Pressable>
         </View>
 
         {showEpgDetails && !isExpandedPlayer && (
-          <View style={[styles.epgDrawer, { backgroundColor: theme.card }]}>
+          <View style={[styles.epgDrawer, { backgroundColor: ui.card }]}>
             <View style={styles.epgDrawerHeader}>
-              <Text style={styles.epgDrawerTitle}>Programação</Text>
+              <Text style={[styles.epgDrawerTitle, { color: ui.text }]}>Programação</Text>
               <Pressable onPress={handleSyncActiveEpg}>
-                <Text style={{ color: theme.accent, fontSize: 12, fontWeight: '700' }}>
+                <Text style={{ color: ui.accent, fontSize: 12, fontWeight: '700' }}>
                   🔄 Sincronizar Conta
                 </Text>
               </Pressable>
             </View>
             {activeGuide.upcoming.length === 0 ? (
-              <Text style={styles.epgEmpty}>Sem programação disponível para este canal.</Text>
+              <Text style={[styles.epgEmpty, { color: ui.muted }]}>Sem programação disponível para este canal.</Text>
             ) : (
               activeGuide.upcoming.slice(0, 4).map((p, idx) => (
-                <Text key={`${p.start}-${idx}`} style={styles.epgRowText} numberOfLines={1}>
+                <Text key={`${p.start}-${idx}`} style={[styles.epgRowText, { color: ui.text }]} numberOfLines={1}>
                   {formatTime(p.start)}–{formatTime(p.stop)} • {p.title}
                 </Text>
               ))
@@ -1198,11 +1275,11 @@ export default function App() {
     <SafeAreaView
       style={[
         styles.container,
-        { backgroundColor: theme.bg, paddingTop: isExpandedPlayer ? 0 : topInset },
+        { backgroundColor: ui.bg, paddingTop: isExpandedPlayer ? 0 : topInset },
         isExpandedPlayer && { paddingHorizontal: 0 },
       ]}
     >
-      <StatusBar style="light" hidden={isExpandedPlayer} />
+      <StatusBar style={isLightMode ? 'dark' : 'light'} hidden={isExpandedPlayer} />
 
       {/* Header */}
       {!isExpandedPlayer && (
@@ -1210,34 +1287,54 @@ export default function App() {
           <View style={styles.brandRow}>
             <Image source={require('./assets/icon.png')} style={styles.brandLogo} />
             <View>
-              <Text style={styles.brandTitle}>TV Local</Text>
-              {!isLandscape && <Text style={styles.brandSub}>Mobile & Android TV</Text>}
+              <Text style={[styles.brandTitle, { color: ui.text }]}>TV Local</Text>
+              {!isLandscape && (
+                <Text style={[styles.brandSub, { color: ui.muted }]}>
+                  {layoutMode === 'cinema'
+                    ? 'Cinema Ambient'
+                    : layoutMode === 'studio'
+                      ? 'Broadcast Deck'
+                      : layoutMode === 'bento'
+                        ? 'Editorial Bento'
+                        : 'Mobile & Android TV'}
+                </Text>
+              )}
             </View>
           </View>
           <View style={styles.headerActions}>
+            {layoutMode === 'bento' && (
+              <Pressable
+                style={[styles.iconPillBtn, { backgroundColor: ui.card }]}
+                onPress={() => setBentoDarkMode((v) => !v)}
+              >
+                <Text style={[styles.iconPillText, { color: ui.text }]}>
+                  {bentoDarkMode ? '☀' : '☾'}
+                </Text>
+              </Pressable>
+            )}
             <Pressable
               style={[
                 styles.iconPillBtn,
-                { backgroundColor: forceLandscape ? theme.accent : theme.card },
+                { backgroundColor: forceLandscape ? ui.accent : ui.card },
               ]}
               onPress={handleToggleForceLandscape}
             >
-              <Text style={styles.iconPillText}>↻</Text>
+              <Text style={[styles.iconPillText, { color: forceLandscape ? '#fff' : ui.text }]}>↻</Text>
             </Pressable>
             <Pressable
-              style={[styles.iconPillBtn, { backgroundColor: theme.card }]}
+              style={[styles.iconPillBtn, { backgroundColor: ui.card }]}
               onPress={handleOpenDualStream}
             >
-              <Text style={styles.iconPillText}>⊞ 2 Telas</Text>
+              <Text style={[styles.iconPillText, { color: ui.text }]}>⊞ 2 Telas</Text>
             </Pressable>
             <Pressable
-              style={[styles.iconPillBtn, { backgroundColor: theme.card }]}
+              style={[styles.iconPillBtn, { backgroundColor: ui.card }]}
               onPress={() => setSettingsVisible(true)}
             >
-              <Text style={styles.iconPillText}>⚙</Text>
+              <Text style={[styles.iconPillText, { color: ui.text }]}>⚙</Text>
             </Pressable>
             <Pressable
-              style={[styles.addBtn, { backgroundColor: theme.accent }]}
+              style={[styles.addBtn, { backgroundColor: ui.accent }]}
               onPress={() => setAddModalVisible(true)}
             >
               <Text style={styles.addBtnText}>+ Lista</Text>
@@ -1248,9 +1345,9 @@ export default function App() {
 
       {/* Activity Feedback Banner */}
       {activityMessage && (
-        <View style={[styles.activityBar, { backgroundColor: theme.surface, borderColor: theme.accent }]}>
-          <ActivityIndicator size="small" color={theme.accent} />
-          <Text style={styles.activityText} numberOfLines={1}>
+        <View style={[styles.activityBar, { backgroundColor: ui.surface, borderColor: ui.accent }]}>
+          <ActivityIndicator size="small" color={ui.accent} />
+          <Text style={[styles.activityText, { color: ui.text }]} numberOfLines={1}>
             {activityMessage}
           </Text>
         </View>
@@ -1287,7 +1384,7 @@ export default function App() {
             key={id}
             style={[
               styles.tabBtn,
-              { backgroundColor: section === id ? theme.accent : theme.surface },
+              { backgroundColor: section === id ? ui.accent : ui.surface, borderColor: ui.border, borderWidth: isLightMode ? 1 : 0 },
             ]}
             onPress={() => {
               setSection(id);
@@ -1295,7 +1392,9 @@ export default function App() {
               setDisplayLimit(80);
             }}
           >
-            <Text style={[styles.tabText, section === id && styles.tabTextActive]}>{label}</Text>
+            <Text style={[styles.tabText, { color: section === id ? '#fff' : ui.muted }, section === id && styles.tabTextActive]}>
+              {label}
+            </Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -1303,21 +1402,21 @@ export default function App() {
       {/* Search & Clear Recents */}
       <View style={styles.searchRow}>
         <TextInput
-          style={[styles.searchInput, { backgroundColor: theme.surface, flex: 1 }]}
+          style={[styles.searchInput, { backgroundColor: ui.surface, color: ui.text, borderColor: ui.border, flex: 1 }]}
           placeholder="Buscar canal, filme, série ou categoria..."
-          placeholderTextColor="#64748b"
+          placeholderTextColor={ui.muted}
           value={searchQuery}
           onChangeText={setSearchQuery}
         />
         {section === 'recents' && recents.length > 0 && (
-          <Pressable style={[styles.clearRecentsBtn, { backgroundColor: theme.card }]} onPress={clearRecents}>
-            <Text style={styles.clearRecentsText}>Limpar</Text>
+          <Pressable style={[styles.clearRecentsBtn, { backgroundColor: ui.card }]} onPress={clearRecents}>
+            <Text style={[styles.clearRecentsText, { color: isLightMode ? '#dc2626' : '#fca5a5' }]}>Limpar</Text>
           </Pressable>
         )}
       </View>
 
       {searchSuggestion && (
-        <Text style={styles.fuzzyHint}>
+        <Text style={[styles.fuzzyHint, { color: ui.subAccent }]}>
           Mostrando resultados aproximados para: "{searchSuggestion}"
         </Text>
       )}
@@ -1334,19 +1433,29 @@ export default function App() {
             key={cat}
             style={[
               styles.catChip,
-              { backgroundColor: selectedCategory === cat ? theme.accent : theme.surface },
+              { backgroundColor: selectedCategory === cat ? ui.accent : ui.surface, borderColor: ui.border, borderWidth: isLightMode ? 1 : 0 },
             ]}
             onPress={() => {
               setSelectedCategory(cat);
               setDisplayLimit(80);
             }}
           >
-            <Text style={[styles.catChipText, selectedCategory === cat && styles.catChipTextActive]}>
+            <Text style={[styles.catChipText, { color: selectedCategory === cat ? '#fff' : ui.muted }, selectedCategory === cat && styles.catChipTextActive]}>
               {cat}
             </Text>
           </Pressable>
         ))}
       </ScrollView>
+
+      {/* Editorial Bento "Meu Dia na TV" Quick Summary Strip */}
+      {layoutMode === 'bento' && section === 'live' && channels.length > 0 && !debouncedQuery && (
+        <View style={{ backgroundColor: ui.surface, borderColor: ui.border, borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 10, gap: 6 }}>
+          <Text style={{ color: ui.text, fontWeight: '800', fontSize: 14 }}>Meu Dia na TV</Text>
+          <Text style={{ color: ui.muted, fontSize: 12 }}>
+            {favorites.length} favoritos • {recents.length} recentes • {filteredChannels.length} canais nesta categoria
+          </Text>
+        </View>
+      )}
 
       {/* Catalog View (VOD & Series) OR Channel List */}
       {(section === 'vod' || section === 'series') && vodShelves.length > 0 ? (
@@ -1437,18 +1546,18 @@ export default function App() {
               </Pressable>
             ) : undefined
           }
-          renderItem={({ item }) => {
+          renderItem={({ item, index }) => {
             if (section === 'vod' || section === 'series') {
               return (
                 <Pressable style={styles.gridPosterItem} onPress={() => handleOpenItem(item)}>
                   {item.logo ? (
                     <Image source={{ uri: item.logo }} style={styles.gridPosterImg} resizeMode="cover" />
                   ) : (
-                    <View style={[styles.gridPosterImg, { backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center' }]}>
+                    <View style={[styles.gridPosterImg, { backgroundColor: ui.card, alignItems: 'center', justifyContent: 'center' }]}>
                       <Text style={{ fontSize: 24 }}>🎬</Text>
                     </View>
                   )}
-                  <Text style={styles.posterTitle} numberOfLines={2}>
+                  <Text style={[styles.posterTitle, { color: ui.text }]} numberOfLines={2}>
                     {item.name}
                   </Text>
                 </Pressable>
@@ -1462,7 +1571,11 @@ export default function App() {
               <Pressable
                 style={[
                   styles.channelRow,
-                  { backgroundColor: theme.surface, borderColor: isActive ? theme.accent : 'transparent' },
+                  {
+                    backgroundColor: ui.surface,
+                    borderColor: isActive ? ui.accent : isLightMode ? ui.border : 'transparent',
+                    borderRadius: layoutMode === 'studio' ? 6 : layoutMode === 'bento' ? 14 : 10,
+                  },
                 ]}
                 onPress={() => handleOpenItem(item)}
                 onLongPress={() => {
@@ -1474,18 +1587,23 @@ export default function App() {
                   }
                 }}
               >
+                {layoutMode === 'studio' && (
+                  <Text style={{ color: ui.subAccent, fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace', fontSize: 12, fontWeight: '700', width: 24 }}>
+                    {String(index + 1).padStart(2, '0')}
+                  </Text>
+                )}
                 {item.logo ? (
-                  <Image source={{ uri: item.logo }} style={[styles.channelLogo, { backgroundColor: theme.card }]} resizeMode="contain" />
+                  <Image source={{ uri: item.logo }} style={[styles.channelLogo, { backgroundColor: ui.card }]} resizeMode="contain" />
                 ) : (
-                  <View style={[styles.channelLogoFallback, { backgroundColor: theme.card }]}>
-                    <Text style={styles.channelLogoText}>{item.name.slice(0, 2).toUpperCase()}</Text>
+                  <View style={[styles.channelLogoFallback, { backgroundColor: ui.card }]}>
+                    <Text style={[styles.channelLogoText, { color: ui.subAccent }]}>{item.name.slice(0, 2).toUpperCase()}</Text>
                   </View>
                 )}
                 <View style={styles.channelMeta}>
-                  <Text style={styles.channelName} numberOfLines={1}>
+                  <Text style={[styles.channelName, { color: ui.text }]} numberOfLines={1}>
                     {item.name}
                   </Text>
-                  <Text style={styles.channelSub} numberOfLines={1}>
+                  <Text style={[styles.channelSub, { color: ui.muted }]} numberOfLines={1}>
                     {current ? `${formatTime(current.start)} • ${current.title}` : item.group}
                   </Text>
                 </View>
@@ -1494,7 +1612,7 @@ export default function App() {
                 </Pressable>
                 {section === 'recents' && (
                   <Pressable onPress={() => removeRecent(item.id)} style={styles.starBtn}>
-                    <Text style={{ color: '#fca5a5', fontSize: 15, fontWeight: '700' }}>✕</Text>
+                    <Text style={{ color: isLightMode ? '#dc2626' : '#fca5a5', fontSize: 15, fontWeight: '700' }}>✕</Text>
                   </Pressable>
                 )}
               </Pressable>
@@ -1528,11 +1646,15 @@ export default function App() {
           visible
           sources={sources}
           theme={theme}
+          layoutMode={layoutMode}
+          bentoDarkMode={bentoDarkMode}
           loading={loading}
           playerSizeMode={playerSizeMode}
           videoContentFit={videoContentFit}
           forceLandscape={forceLandscape}
           forceLandscapeFullscreen={forceLandscapeFullscreen}
+          onChangeLayoutMode={setLayoutMode}
+          onToggleBentoDarkMode={setBentoDarkMode}
           onChangePlayerSizeMode={setPlayerSizeMode}
           onChangeVideoContentFit={setVideoContentFit}
           onToggleForceLandscape={handleToggleForceLandscape}

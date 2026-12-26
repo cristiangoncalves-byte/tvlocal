@@ -10,8 +10,10 @@ import {
   View,
 } from 'react-native';
 import {
+  APP_LAYOUT_PRESETS,
   APP_THEME_PRESETS,
   DEFAULT_APP_THEME,
+  type AppLayoutMode,
   type AppThemeSettings,
   type PlaylistSource,
 } from '@tv-local/core';
@@ -24,11 +26,15 @@ interface SettingsModalProps {
   visible: boolean;
   sources: PlaylistSource[];
   theme: AppThemeSettings;
+  layoutMode: AppLayoutMode;
+  bentoDarkMode: boolean;
   loading: boolean;
   playerSizeMode: MobilePlayerSizeMode;
   videoContentFit: MobileVideoFit;
   forceLandscape: boolean;
   forceLandscapeFullscreen: boolean;
+  onChangeLayoutMode: (mode: AppLayoutMode) => void;
+  onToggleBentoDarkMode: (enabled: boolean) => void;
   onChangePlayerSizeMode: (mode: MobilePlayerSizeMode) => void;
   onChangeVideoContentFit: (fit: MobileVideoFit) => void;
   onToggleForceLandscape: () => void;
@@ -47,11 +53,15 @@ export function SettingsModal({
   visible,
   sources,
   theme,
+  layoutMode,
+  bentoDarkMode,
   loading,
   playerSizeMode,
   videoContentFit,
   forceLandscape,
   forceLandscapeFullscreen,
+  onChangeLayoutMode,
+  onToggleBentoDarkMode,
   onChangePlayerSizeMode,
   onChangeVideoContentFit,
   onToggleForceLandscape,
@@ -128,7 +138,7 @@ export function SettingsModal({
               onPress={() => setTab('theme')}
             >
               <Text style={[styles.tabText, tab === 'theme' && styles.tabTextActive]}>
-                Cores
+                Layout & Cores
               </Text>
             </Pressable>
           </View>
@@ -306,7 +316,58 @@ export function SettingsModal({
               </View>
             ) : (
               <View style={styles.gap}>
-                <Text style={styles.sectionTitle}>TEMAS PRONTOS</Text>
+                <Text style={styles.sectionTitle}>ESTILO DE LAYOUT (4 OPÇÕES)</Text>
+                <View style={styles.presetGrid}>
+                  {APP_LAYOUT_PRESETS.map((preset) => {
+                    const isActive = layoutMode === preset.id;
+                    return (
+                      <Pressable
+                        key={preset.id}
+                        style={[
+                          styles.presetCard,
+                          {
+                            backgroundColor: theme.card,
+                            borderColor: isActive ? preset.swatches[3] : '#1e293b',
+                          },
+                        ]}
+                        onPress={() => onChangeLayoutMode(preset.id)}
+                      >
+                        <View style={styles.swatchRow}>
+                          {preset.swatches.map((hex, i) => (
+                            <View key={`${preset.id}-${i}`} style={[styles.swatch, { backgroundColor: hex }]} />
+                          ))}
+                        </View>
+                        <Text style={styles.presetLabel}>
+                          {preset.name}{isActive ? ' ✓' : ''}
+                        </Text>
+                        <Text style={styles.muted} numberOfLines={2}>
+                          {preset.subtitle}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {layoutMode === 'bento' && (
+                  <View style={[styles.settingRow, { backgroundColor: theme.card }]}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={styles.settingTitle}>Modo Escuro (Editorial Bento)</Text>
+                      <Text style={styles.muted}>
+                        Alterna o Bento entre o claro marfim e a versão escura aconchegante.
+                      </Text>
+                    </View>
+                    <Switch
+                      value={bentoDarkMode}
+                      onValueChange={onToggleBentoDarkMode}
+                      trackColor={{ false: '#334155', true: theme.accent }}
+                      thumbColor="#f8fafc"
+                    />
+                  </View>
+                )}
+
+                <Text style={styles.sectionTitle}>
+                  TEMAS PRONTOS{layoutMode !== 'classic' ? ' (LAYOUT CLÁSSICO)' : ''}
+                </Text>
                 <View style={styles.presetGrid}>
                   {APP_THEME_PRESETS.map((preset) => (
                     <Pressable

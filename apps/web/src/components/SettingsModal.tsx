@@ -1,6 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Monitor, Palette, RefreshCw, RotateCcw, Server, Trash2, X } from 'lucide-react';
-import type { PlaylistSource } from '@tv-local/core';
+import {
+  Check,
+  LayoutTemplate,
+  Monitor,
+  RefreshCw,
+  RotateCcw,
+  Server,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  APP_LAYOUT_PRESETS,
+  type AppLayoutMode,
+  type PlaylistSource,
+} from '@tv-local/core';
 import type { WebPlayerSizeMode, WebVideoFit } from './VideoPlayer';
 import { isDesktopApp } from '../utils/network';
 
@@ -33,10 +46,14 @@ interface SettingsModalProps {
   isOpen: boolean;
   sources: PlaylistSource[];
   theme: WebThemeSettings;
+  layoutMode: AppLayoutMode;
+  bentoDarkMode: boolean;
   isLoading: boolean;
   playerSizeMode: WebPlayerSizeMode;
   videoContentFit: WebVideoFit;
   forceLandscapeFullscreen: boolean;
+  onChangeLayoutMode: (mode: AppLayoutMode) => void;
+  onToggleBentoDarkMode: (enabled: boolean) => void;
   onChangePlayerSizeMode: (mode: WebPlayerSizeMode) => void;
   onChangeVideoContentFit: (fit: WebVideoFit) => void;
   onToggleForceLandscapeFullscreen: (enabled: boolean) => void;
@@ -48,14 +65,70 @@ interface SettingsModalProps {
   onResetTheme: () => void;
 }
 
+function LayoutWireframe({ id }: { id: AppLayoutMode }) {
+  if (id === 'cinema') {
+    return (
+      <div className="wf wf-cinema" aria-hidden="true">
+        <div className="wf-pill-top" />
+        <div className="wf-drawer-right" />
+        <div className="wf-dock-bottom" />
+      </div>
+    );
+  }
+  if (id === 'studio') {
+    return (
+      <div className="wf wf-studio" aria-hidden="true">
+        <div className="wf-rail" />
+        <div className="wf-studio-main">
+          <div className="wf-studio-top">
+            <div className="wf-studio-monitor" />
+            <div className="wf-studio-alerts" />
+          </div>
+          <div className="wf-studio-epg" />
+        </div>
+      </div>
+    );
+  }
+  if (id === 'bento') {
+    return (
+      <div className="wf wf-bento" aria-hidden="true">
+        <div className="wf-bento-top" />
+        <div className="wf-bento-grid">
+          <div className="wf-bento-hero" />
+          <div className="wf-bento-side" />
+          <div className="wf-bento-sm" />
+          <div className="wf-bento-sm" />
+          <div className="wf-bento-sm" />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="wf wf-classic" aria-hidden="true">
+      <div className="wf-rail" />
+      <div className="wf-classic-main">
+        <div className="wf-classic-top">
+          <div className="wf-classic-player" />
+          <div className="wf-classic-epg" />
+        </div>
+        <div className="wf-classic-grid" />
+      </div>
+    </div>
+  );
+}
+
 export function SettingsModal({
   isOpen,
   sources,
   theme,
+  layoutMode,
+  bentoDarkMode,
   isLoading,
   playerSizeMode,
   videoContentFit,
   forceLandscapeFullscreen,
+  onChangeLayoutMode,
+  onToggleBentoDarkMode,
   onChangePlayerSizeMode,
   onChangeVideoContentFit,
   onToggleForceLandscapeFullscreen,
@@ -143,7 +216,7 @@ export function SettingsModal({
               setTab('theme');
             }}
           >
-            <Palette size={14} /> Aparência e Cores
+            <LayoutTemplate size={14} /> Layout e Aparência
           </button>
         </div>
 
@@ -284,7 +357,61 @@ export function SettingsModal({
           </div>
         ) : (
           <div className="modal-form">
-            <div className="section-label">Temas Prontos</div>
+            <div className="section-label">Layout do Aplicativo (4 Estilos)</div>
+            <div className="layout-picker-grid">
+              {APP_LAYOUT_PRESETS.map((preset) => {
+                const isActive = layoutMode === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={`layout-option-card ${isActive ? 'active' : ''}`}
+                    onClick={() => onChangeLayoutMode(preset.id)}
+                  >
+                    <LayoutWireframe id={preset.id} />
+                    <div className="layout-option-head">
+                      <div>
+                        <strong>{preset.name}</strong>
+                        <span className="layout-option-sub">{preset.subtitle}</span>
+                      </div>
+                      {isActive && (
+                        <span className="layout-active-badge">
+                          <Check size={12} /> Ativo
+                        </span>
+                      )}
+                    </div>
+                    <p className="layout-option-desc">{preset.description}</p>
+                    <div className="layout-swatches">
+                      {preset.swatches.map((hex, i) => (
+                        <span
+                          key={`${preset.id}-${i}`}
+                          style={{ background: hex }}
+                        />
+                      ))}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {layoutMode === 'bento' && (
+              <div className="source-item">
+                <div className="source-info">
+                  <strong>Modo Escuro no Editorial Bento</strong>
+                  <span>Alterna o portal Bento entre o tema claro marfim e uma variação escura aconchegante.</span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={bentoDarkMode}
+                  onChange={(e) => onToggleBentoDarkMode(e.target.checked)}
+                  style={{ width: 18, height: 18, accentColor: 'var(--accent)' }}
+                />
+              </div>
+            )}
+
+            <div className="section-label">
+              Temas Prontos {layoutMode !== 'classic' ? '(aplicados ao layout Clássico)' : ''}
+            </div>
             <div className="channel-grid">
               {WEB_THEME_PRESETS.map((preset) => (
                 <button
