@@ -118,12 +118,49 @@ jobs:
           name: electron-win
           path: release-assets
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.tag.outputs.tag_name }}
-          generate_release_notes: true
-          files: release-assets/*
+      - name: Create GitHub Release and upload assets sequentially
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.tag.outputs.tag_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Create release only if it does not exist yet
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            for attempt in 1 2 3 4 5; do
+              if gh release create "$TAG" --title "$TAG" --generate-notes; then
+                break
+              fi
+              echo "Attempt $attempt to create release $TAG failed; retrying..."
+              if [ "$attempt" -eq 5 ]; then exit 1; fi
+              sleep $((attempt * 5))
+            done
+          fi
+
+          # Upload each asset one at a time with automatic retries
+          for file in release-assets/*; do
+            [ -f "$file" ] || continue
+            echo "Uploading $file..."
+            uploaded=0
+            for attempt in 1 2 3 4 5; do
+              if gh release upload "$TAG" "$file" --clobber; then
+                uploaded=1
+                echo "Uploaded $file successfully."
+                break
+              fi
+              echo "Attempt $attempt failed for $file; retrying in $((attempt * 5))s..."
+              sleep $((attempt * 5))
+            done
+            if [ "$uploaded" -ne 1 ]; then
+              echo "Failed to upload $file after 5 attempts."
+              exit 1
+            fi
+          done
+
+          # Ensure release is published (not left as draft)
+          gh release edit "$TAG" --draft=false
 
   publish-mobile-ota:
     runs-on: ubuntu-latest
