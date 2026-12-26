@@ -67,12 +67,16 @@ public partial class MainWindow : Window
     private StreamRecorderService? _recorder;
     private readonly DispatcherTimer _recordTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _studioClockTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _epgRefreshTimer = new() { Interval = TimeSpan.FromSeconds(30) };
     private readonly DispatcherTimer _searchDebounceTimer = new() { Interval = TimeSpan.FromMilliseconds(160) };
     private PlayerWindow? _detachedWindow;
     private MultiStreamWindow? _multiStreamWindow;
 
     private string _section = "Live";
     private string _selectedCategory = "Todas";
+    private string _cinemaDockCategory = "Todas";
+    private string _cinemaSearchQuery = string.Empty;
+    private bool _cinemaWatchingVod;
     private int _displayLimit = 120;
     private List<Channel> _filteredChannels = [];
     private Channel? _activeChannel;
@@ -107,8 +111,158 @@ public partial class MainWindow : Window
             StudioClockText.Text = DateTime.Now.ToString("HH:mm:ss");
         };
         _studioClockTimer.Start();
+        _epgRefreshTimer.Tick += (_, _) =>
+        {
+            if (_library.LayoutMode == AppLayoutMode.Cinema)
+            {
+                SyncCinemaHuds();
+            }
+        };
+        _epgRefreshTimer.Start();
+        WireCinemaHud(CinemaLiveHud);
+        WireCinemaHud(CinemaIdleHud);
+        CinemaIdleHud.IsIdleMode = true;
         Loaded += OnLoaded;
         Closed += OnClosed;
+    }
+
+    private void ForEachCinemaHud(Action<CinemaHudOverlay> action)
+    {
+        action(CinemaLiveHud);
+        action(CinemaIdleHud);
+    }
+
+    private void WireCinemaHud(CinemaHudOverlay hud)
+    {
+        hud.NavRequested += async section =>
+        {
+            if (_library.LayoutMode == AppLayoutMode.Cinema &&
+                section is "Vod" or "Series" &&
+                _activeChannel?.Kind == StreamKind.Live &&
+                _detachedWindow is null &&
+                _mediaPlayer?.IsPlaying == true)
+            {
+                OpenDetachedPlayer(asPip: true, cinemaAmberCorner: true);
+            }
+            if (section == "Live" && _detachedWindow is not null && _activeChannel?.Kind == StreamKind.Live)
+            {
+                var win = _detachedWindow;
+                var ch = win.CurrentChannel;
+                var time = win.CurrentTimeMs;
+                _detachedWindow = null;
+                win.Close();
+                _section = "Live";
+                _cinemaWatchingVod = false;
+                if (ch is not null)
+                {
+                    await PlayChannelAsync(ch, time);
+                    return;
+                }
+            }
+            _section = section;
+            _cinemaWatchingVod = false;
+            _selectedCategory = "Todas";
+            _displayLimit = 120;
+            RefreshView();
+        };
+        hud.BackToCatalogRequested += () =>
+        {
+            _cinemaWatchingVod = false;
+            RefreshView();
+        };
+        hud.MultiStreamRequested += () => OpenMultiStream(_activeChannel ?? _detachedWindow?.CurrentChannel);
+        hud.AddSourceRequested += () => OnOpenAddSource(this, new RoutedEventArgs());
+        hud.SettingsRequested += () => OnOpenSettings(this, new RoutedEventArgs());
+        hud.SearchTextChanged += q =>
+        {
+            _cinemaSearchQuery = q;
+            SyncCinemaHuds();
+        };
+        hud.CategorySelected += cat =>
+        {
+            _cinemaDockCategory = cat;
+            SyncCinemaHuds();
+        };
+        hud.ChannelSelected += async ch =>
+        {
+            await PlayChannelAsync(ch);
+        };
+        hud.ChannelContextRequested += (el, ch) =>
+        {
+            el.Tag = ch;
+            OnChannelCardRightClick(el, new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Right));
+        };
+        hud.PlayPauseRequested += () => OnPlayPauseClick(this, new RoutedEventArgs());
+        hud.ZapRequested += async delta => await ZapAsync(delta);
+        hud.MuteRequested += () => OnMuteClick(this, new RoutedEventArgs());
+        hud.VolumeChanged += vol =>
+        {
+            if (_mediaPlayer is not null) _mediaPlayer.Volume = vol;
+            VolumeSlider.Value = vol;
+            SyncCinemaPlaybackState();
+        };
+        hud.FavoriteRequested += () => OnToggleActiveFavorite(this, new RoutedEventArgs());
+        hud.ReloadRequested += () => OnReloadStreamClick(this, new RoutedEventArgs());
+        hud.RecordRequested += () => OnToggleRecordClick(this, new RoutedEventArgs());
+        hud.FullscreenRequested += ToggleFullscreen;
+        hud.SyncEpgRequested += () => OnSyncAccountEpgClick(this, new RoutedEventArgs());
+        hud.ImportEpgRequested += () => OnOpenEpgImport(this, new RoutedEventArgs());
+        hud.SeekRequested += ms =>
+        {
+            if (_mediaPlayer is not null && _mediaPlayer.IsSeekable && _mediaPlayer.Length > 0)
+            {
+                _mediaPlayer.Time = Math.Clamp(ms, 0, _mediaPlayer.Length);
+            }
+        };
+        hud.SeekRelativeRequested += delta => SeekRelative(delta);
+        hud.CycleSpeedRequested += () => OnCycleSpeedClick(this, new RoutedEventArgs());
+        hud.VideoDoubleClicked += ToggleFullscreen;
+    }
+
+    private void SyncCinemaPlaybackState()
+    {
+        var isPlaying = _mediaPlayer?.IsPlaying == true;
+        var isMuted = _mediaPlayer?.Mute == true;
+        var vol = _mediaPlayer?.Volume ?? 90;
+        var isRec = _recorder?.IsRecording == true;
+        var speed = SpeedBtn.Content?.ToString() ?? "1.0x";
+        ForEachCinemaHud(h => h.UpdatePlaybackState(isPlaying, isMuted, vol, isRec, speed, _isFullscreen));
+    }
+
+    private void SyncCinemaHuds()
+    {
+        var live = _library.Channels.Where(c => c.Kind == StreamKind.Live).ToList();
+        var cats = new List<string> { "Todas", "Favoritos", "Recentes" };
+        cats.AddRange(live.Select(c => c.Group).Distinct().OrderBy(g => g));
+        if (!cats.Contains(_cinemaDockCategory)) _cinemaDockCategory = "Todas";
+
+        IEnumerable<Channel> dockPool = _cinemaDockCategory switch
+        {
+            "Todas" => live,
+            "Favoritos" => _library.Channels.Where(c => _library.IsFavorite(c.Id)),
+            "Recentes" => _library.Recents
+                .Select(id => _library.Channels.FirstOrDefault(c => c.Id == id))
+                .Where(c => c is not null)
+                .Cast<Channel>(),
+            _ => live.Where(c => c.Group == _cinemaDockCategory),
+        };
+
+        var filtered = string.IsNullOrWhiteSpace(_cinemaSearchQuery)
+            ? dockPool.ToList()
+            : FuzzySearchService.FilterChannels(dockPool.ToList(), _cinemaSearchQuery).Items.ToList();
+
+        var guide = _activeChannel is not null ? _library.GetGuide(_activeChannel) : null;
+        var isFav = _activeChannel is not null && _library.IsFavorite(_activeChannel.Id);
+        var showBack = _cinemaWatchingVod && _section is "Vod" or "Series";
+
+        ForEachCinemaHud(h =>
+        {
+            h.UpdateActiveTab(_section, showBack);
+            h.UpdateCategories(cats, _cinemaDockCategory);
+            h.UpdateDock(filtered, _activeChannel?.Id, c => _library.GetGuide(c));
+            h.UpdateChannelState(_activeChannel, guide, isFav);
+        });
+        SyncCinemaPlaybackState();
     }
 
     private void SetActivity(string? message)
@@ -157,13 +311,19 @@ public partial class MainWindow : Window
                 SetActivity(null);
                 PlayPauseBtn.Content = "⏸";
                 UpdateTimelineCapabilities();
+                SyncCinemaPlaybackState();
             });
-            _mediaPlayer.Paused += (_, _) => Dispatcher.InvokeAsync(() => PlayPauseBtn.Content = "▶");
+            _mediaPlayer.Paused += (_, _) => Dispatcher.InvokeAsync(() =>
+            {
+                PlayPauseBtn.Content = "▶";
+                SyncCinemaPlaybackState();
+            });
             _mediaPlayer.Stopped += (_, _) => Dispatcher.InvokeAsync(() =>
             {
                 SetActivity(null);
                 PlayPauseBtn.Content = "▶";
                 ResetTimelineUi();
+                SyncCinemaPlaybackState();
             });
             _mediaPlayer.EncounteredError += (_, _) => Dispatcher.InvokeAsync(() =>
             {
@@ -201,6 +361,7 @@ public partial class MainWindow : Window
     {
         _searchDebounceTimer.Stop();
         _studioClockTimer.Stop();
+        _epgRefreshTimer.Stop();
         _recordTimer.Stop();
         _recorder?.Dispose();
         _multiStreamWindow?.Close();
@@ -230,6 +391,26 @@ public partial class MainWindow : Window
             btn.FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal;
             btn.HorizontalContentAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         }
+
+        // Destaque ativo nas barras superiores dos 3 novos layouts
+        var cinemaActive = (Style)FindResource("CinemaActivePillButton");
+        var cinemaNormal = (Style)FindResource("CinemaPillButton");
+        CinemaTabLive.Style = _section == "Live" ? cinemaActive : cinemaNormal;
+        CinemaTabVod.Style = _section == "Vod" ? cinemaActive : cinemaNormal;
+        CinemaTabSeries.Style = _section == "Series" ? cinemaActive : cinemaNormal;
+        CinemaTabFav.Style = _section == "Favorites" ? cinemaActive : cinemaNormal;
+
+        var primaryBtn = (Style)FindResource("PrimaryButton");
+        var secondaryBtn = (Style)FindResource("SecondaryButton");
+        StudioTabEpg.Style = _section is "Live" or "Favorites" or "Recents" ? primaryBtn : secondaryBtn;
+        StudioTabVod.Style = _section == "Vod" ? primaryBtn : secondaryBtn;
+        StudioTabSeries.Style = _section == "Series" ? primaryBtn : secondaryBtn;
+
+        BentoTabHome.Style = _section == "Home" ? primaryBtn : secondaryBtn;
+        BentoTabLive.Style = _section is "Live" or "Favorites" or "Recents" ? primaryBtn : secondaryBtn;
+        BentoTabVod.Style = _section == "Vod" ? primaryBtn : secondaryBtn;
+        BentoTabSeries.Style = _section == "Series" ? primaryBtn : secondaryBtn;
+
         BentoThemeToggleBtn.Content = _library.BentoDarkMode ? "☀" : "☾";
     }
 
@@ -239,6 +420,44 @@ public partial class MainWindow : Window
         var layout = _library.LayoutMode;
         WelcomeHero.Visibility = hasChannels ? Visibility.Collapsed : Visibility.Visible;
 
+        var isCinemaOverlayMode = hasChannels && layout == AppLayoutMode.Cinema &&
+            (_section is "Live" or "Favorites" or "Recents" || _cinemaWatchingVod);
+
+        // Toggle visibility of embedded Cinema HUD overlays cleanly
+        CinemaLiveHud.Visibility = isCinemaOverlayMode ? Visibility.Visible : Visibility.Collapsed;
+        CinemaIdleHud.Visibility = isCinemaOverlayMode ? Visibility.Visible : Visibility.Collapsed;
+        CinemaIdleBg.Visibility = isCinemaOverlayMode ? Visibility.Visible : Visibility.Collapsed;
+        ClassicIdleContent.Visibility = isCinemaOverlayMode ? Visibility.Collapsed : Visibility.Visible;
+
+        // CINEMA AMBIENT: vídeo 100% tela cheia de ponta a ponta com overlay translúcido real
+        if (isCinemaOverlayMode)
+        {
+            SidebarCol.Width = new GridLength(0);
+            ViewToolbar.Visibility = Visibility.Collapsed;
+            CinemaTopBar.Visibility = Visibility.Collapsed;
+            StudioTopBar.Visibility = Visibility.Collapsed;
+            BentoTopBar.Visibility = Visibility.Collapsed;
+            StudioEpgMatrixScroll.Visibility = Visibility.Collapsed;
+            BentoHomeScroll.Visibility = Visibility.Collapsed;
+            EpgCol.Width = new GridLength(0);
+            EpgPanel.Visibility = Visibility.Collapsed;
+            MainAreaGrid.Margin = new Thickness(0);
+            PlayerCardBorder.CornerRadius = new CornerRadius(0);
+            PlayerCardBorder.BorderThickness = new Thickness(0);
+            VideoHostBorder.CornerRadius = new CornerRadius(0);
+            PlayerControlsBar.Visibility = Visibility.Collapsed;
+            StageRow.MinHeight = 0;
+            StageRow.Height = new GridLength(1, GridUnitType.Star);
+            StageSplitter.Visibility = Visibility.Collapsed;
+            SearchBarPanel.Visibility = Visibility.Collapsed;
+            ChannelsScroll.Visibility = Visibility.Collapsed;
+            VodCatalogScroll.Visibility = Visibility.Collapsed;
+            ChannelsRow.Height = new GridLength(0);
+            StageContainer.Visibility = Visibility.Visible;
+            SyncCinemaHuds();
+            return;
+        }
+
         if (_isFullscreen)
         {
             SidebarCol.Width = new GridLength(0);
@@ -246,7 +465,6 @@ public partial class MainWindow : Window
             CinemaTopBar.Visibility = Visibility.Collapsed;
             StudioTopBar.Visibility = Visibility.Collapsed;
             BentoTopBar.Visibility = Visibility.Collapsed;
-            CinemaDockPanel.Visibility = Visibility.Collapsed;
             StudioEpgMatrixScroll.Visibility = Visibility.Collapsed;
             BentoHomeScroll.Visibility = Visibility.Collapsed;
             EpgCol.Width = new GridLength(0);
@@ -281,7 +499,6 @@ public partial class MainWindow : Window
         CinemaTopBar.Visibility = layout == AppLayoutMode.Cinema ? Visibility.Visible : Visibility.Collapsed;
         StudioTopBar.Visibility = layout == AppLayoutMode.Studio ? Visibility.Visible : Visibility.Collapsed;
         BentoTopBar.Visibility = layout == AppLayoutMode.Bento ? Visibility.Visible : Visibility.Collapsed;
-        CinemaDockPanel.Visibility = Visibility.Collapsed;
         StudioEpgMatrixScroll.Visibility = Visibility.Collapsed;
         BentoHomeScroll.Visibility = Visibility.Collapsed;
 
@@ -348,12 +565,13 @@ public partial class MainWindow : Window
 
         // Player & Grid
         var isCatalogSection = _section is "Vod" or "Series";
-        StageContainer.Visibility = _showPlayer ? Visibility.Visible : Visibility.Collapsed;
+        var showEmbeddedPlayer = _showPlayer && !(layout == AppLayoutMode.Cinema && isCatalogSection);
+        StageContainer.Visibility = showEmbeddedPlayer ? Visibility.Visible : Visibility.Collapsed;
         TogglePlayerBtn.Content = _showPlayer ? "◳ Ocultar Player" : "◳ Mostrar Player";
         ToggleGridBtn.Content = _showGrid ? "📺 Ocultar Grade" : "📺 Mostrar Grade";
         ModeTheaterBtn.Content = !_showGrid && _showPlayer ? "◰ Modo Box" : "🎭 Teatro";
 
-        if (!_showPlayer)
+        if (!showEmbeddedPlayer)
         {
             StageRow.MinHeight = 0;
             StageRow.Height = new GridLength(0);
@@ -377,19 +595,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Standard split with layout-specific bottom area
-        if (layout == AppLayoutMode.Cinema && !isCatalogSection)
-        {
-            StageRow.MinHeight = 200;
-            StageRow.Height = new GridLength(1, GridUnitType.Star);
-            StageSplitter.Visibility = Visibility.Collapsed;
-            SearchBarPanel.Visibility = Visibility.Collapsed;
-            ChannelsScroll.Visibility = Visibility.Collapsed;
-            VodCatalogScroll.Visibility = Visibility.Collapsed;
-            CinemaDockPanel.Visibility = Visibility.Visible;
-            ChannelsRow.Height = new GridLength(168);
-        }
-        else if (layout == AppLayoutMode.Studio && !isCatalogSection)
+        if (layout == AppLayoutMode.Studio && !isCatalogSection)
         {
             StageRow.MinHeight = 160;
             StageRow.Height = new GridLength(360);
@@ -494,7 +700,6 @@ public partial class MainWindow : Window
             }).ToList();
 
             ChannelsGrid.ItemsSource = cards;
-            CinemaDockList.ItemsSource = cards.Take(60).ToList();
 
             StudioEpgList.ItemsSource = visibleChannels.Take(60).Select((c, idx) =>
             {
@@ -521,6 +726,10 @@ public partial class MainWindow : Window
             LoadMoreChannelsBtn.Content = $"Carregar mais canais (+{Math.Min(120, remaining)} de {remaining} restantes)";
         }
 
+        if (_library.LayoutMode == AppLayoutMode.Cinema)
+        {
+            SyncCinemaHuds();
+        }
         if (_library.LayoutMode == AppLayoutMode.Bento && _section == "Home")
         {
             PopulateBentoHome();
@@ -697,6 +906,10 @@ public partial class MainWindow : Window
         {
             _section = channel.Kind == StreamKind.Vod ? "Vod" : channel.Kind == StreamKind.Series ? "Series" : "Live";
         }
+        if (_library.LayoutMode == AppLayoutMode.Cinema && channel.Kind != StreamKind.Live)
+        {
+            _cinemaWatchingVod = true;
+        }
         _activeChannel = channel;
         await _library.RecordRecentAsync(channel.Id);
 
@@ -786,13 +999,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OpenDetachedPlayer(bool asPip)
+    private void OpenDetachedPlayer(bool asPip, bool cinemaAmberCorner = false)
     {
         if (_libVlc is null || _mediaPlayer is null) return;
 
         if (_detachedWindow is not null)
         {
-            _detachedWindow.ApplyPipLayout(asPip);
+            if (cinemaAmberCorner) _detachedWindow.ApplyCinemaPipStyle(this);
+            else _detachedWindow.ApplyPipLayout(asPip);
             _detachedWindow.Activate();
             return;
         }
@@ -801,6 +1015,10 @@ public partial class MainWindow : Window
         _mediaPlayer.Stop();
 
         var win = new PlayerWindow(_libVlc, asPip);
+        if (cinemaAmberCorner)
+        {
+            win.ApplyCinemaPipStyle(this);
+        }
         win.DockBackRequested += async (ch, time) =>
         {
             _detachedWindow = null;
@@ -1169,7 +1387,26 @@ public partial class MainWindow : Window
     {
         if (sender is Button btn && btn.Tag is string tag)
         {
+            if (_library.LayoutMode == AppLayoutMode.Cinema &&
+                tag is "Vod" or "Series" &&
+                _activeChannel?.Kind == StreamKind.Live &&
+                _detachedWindow is null &&
+                _mediaPlayer?.IsPlaying == true)
+            {
+                OpenDetachedPlayer(asPip: true, cinemaAmberCorner: true);
+            }
+            if (_library.LayoutMode == AppLayoutMode.Cinema &&
+                tag == "Live" &&
+                _detachedWindow is not null &&
+                _activeChannel?.Kind == StreamKind.Live)
+            {
+                OnDockBackFromOverlay(sender, e);
+                _section = "Live";
+                _cinemaWatchingVod = false;
+                return;
+            }
             _section = tag;
+            _cinemaWatchingVod = false;
             _selectedCategory = "Todas";
             _displayLimit = 120;
             if (tag is "Vod" or "Series" && _activeChannel is null)
@@ -1477,6 +1714,7 @@ public partial class MainWindow : Window
             RecordBtn.Background = ThemeManager.CurrentCardBrush;
             RecordBtn.Foreground = ThemeManager.CurrentTextBrush;
         }
+        SyncCinemaPlaybackState();
     }
 
     private void OnOpenRecordingsFolder(object sender, RoutedEventArgs e)
@@ -1546,6 +1784,8 @@ public partial class MainWindow : Window
         SeekFwdBtn.IsEnabled = seekable;
         SpeedBtn.IsEnabled = seekable;
         TotalTimeText.Text = seekable ? FormatTimeMs(length) : "● AO VIVO";
+        ForEachCinemaHud(h => h.UpdateTimeline(seekable, Math.Max(0, _mediaPlayer.Time), length));
+        SyncCinemaPlaybackState();
     }
 
     private void OnMediaTimeChanged(long currentMs)
@@ -1568,6 +1808,7 @@ public partial class MainWindow : Window
             }
             SeekSlider.Value = Math.Clamp(currentMs, 0, SeekSlider.Maximum);
             _isUpdatingSeekUi = false;
+            ForEachCinemaHud(h => h.UpdateTimeline(true, currentMs, length));
         }
     }
 
@@ -1616,6 +1857,7 @@ public partial class MainWindow : Window
         var rate = PlaybackSpeeds[_speedIndex];
         _mediaPlayer.SetRate(rate);
         SpeedBtn.Content = $"{rate:0.##}x";
+        SyncCinemaPlaybackState();
     }
 
     private void OnStopClick(object sender, RoutedEventArgs e)
@@ -1630,6 +1872,7 @@ public partial class MainWindow : Window
         if (_mediaPlayer is null) return;
         _mediaPlayer.Mute = !_mediaPlayer.Mute;
         MuteBtn.Content = _mediaPlayer.Mute ? "🔇" : "🔊";
+        SyncCinemaPlaybackState();
     }
 
     private void OnVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -1637,6 +1880,7 @@ public partial class MainWindow : Window
         if (_mediaPlayer is not null)
         {
             _mediaPlayer.Volume = (int)e.NewValue;
+            SyncCinemaPlaybackState();
         }
     }
 
@@ -1724,7 +1968,25 @@ public partial class MainWindow : Window
         }
         else if (e.Key == Key.E && !_isFullscreen)
         {
-            OnToggleEpg(this, new RoutedEventArgs());
+            if (_library.LayoutMode == AppLayoutMode.Cinema && CinemaLiveHud.Visibility == Visibility.Visible)
+            {
+                CinemaLiveHud.ToggleEpgDrawer();
+            }
+            else if (_library.LayoutMode == AppLayoutMode.Cinema && CinemaIdleHud.Visibility == Visibility.Visible)
+            {
+                CinemaIdleHud.ToggleEpgDrawer();
+            }
+            else
+            {
+                OnToggleEpg(this, new RoutedEventArgs());
+            }
+        }
+        else if (e.Key == Key.F && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control &&
+                 _library.LayoutMode == AppLayoutMode.Cinema)
+        {
+            e.Handled = true;
+            if (CinemaLiveHud.Visibility == Visibility.Visible) CinemaLiveHud.ToggleSearch();
+            else if (CinemaIdleHud.Visibility == Visibility.Visible) CinemaIdleHud.ToggleSearch();
         }
         else if (e.Key == Key.T && !_isFullscreen)
         {

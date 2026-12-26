@@ -61,6 +61,8 @@ public partial class PlayerWindow : Window
     public void ApplyPipLayout(bool pip)
     {
         _isPip = pip;
+        RootBorder.BorderBrush = Brushes.Transparent;
+        RootBorder.BorderThickness = new Thickness(0);
         if (pip)
         {
             WindowStyle = WindowStyle.None;
@@ -83,6 +85,20 @@ public partial class PlayerWindow : Window
             SwitchModeBtn.Content = "PiP";
             TopmostBtn.Content = "📌 Topo";
         }
+    }
+
+    public void ApplyCinemaPipStyle(Window owner)
+    {
+        ApplyPipLayout(true);
+        Width = 380;
+        Height = 228;
+        RootBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(245, 158, 11));
+        RootBorder.BorderThickness = new Thickness(2);
+        var workArea = SystemParameters.WorkArea;
+        var targetLeft = owner.Left + owner.ActualWidth - Width - 24;
+        var targetTop = owner.Top + owner.ActualHeight - Height - 24;
+        Left = Math.Clamp(targetLeft, workArea.Left + 8, Math.Max(workArea.Left + 8, workArea.Right - Width - 8));
+        Top = Math.Clamp(targetTop, workArea.Top + 8, Math.Max(workArea.Top + 8, workArea.Bottom - Height - 8));
     }
 
     public void PlayChannel(Channel channel, long startTimeMs = 0)
@@ -225,8 +241,8 @@ public partial class PlayerWindow : Window
         else
         {
             RecordBtn.Content = "⏺";
-            RecordBtn.Background = new SolidColorBrush(Color.FromRgb(21, 30, 48));
-            RecordBtn.Foreground = new SolidColorBrush(Color.FromRgb(241, 245, 249));
+            RecordBtn.Background = ThemeManager.CurrentCardBrush;
+            RecordBtn.Foreground = ThemeManager.CurrentTextBrush;
         }
     }
 

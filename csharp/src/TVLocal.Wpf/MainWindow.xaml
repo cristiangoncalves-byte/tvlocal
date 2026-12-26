@@ -210,24 +210,25 @@
                 </Border>
             </StackPanel>
 
-            <!-- Barra Superior: CINEMA AMBIENT -->
-            <Border x:Name="CinemaTopBar" Grid.Row="0" Visibility="Collapsed" Margin="0,0,0,12"
-                    Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource BorderBrushDark}"
-                    BorderThickness="1" CornerRadius="99" Padding="14,7" HorizontalAlignment="Center">
+            <!-- Barra Superior: CINEMA AMBIENT (exibida ao navegar no catálogo Filmes/Séries) -->
+            <Border x:Name="CinemaTopBar" Grid.Row="0" Visibility="Collapsed" Margin="0,12,0,12"
+                    Background="#CC101116" BorderBrush="#33FFFFFF"
+                    BorderThickness="1" CornerRadius="26" Padding="14,7" HorizontalAlignment="Center">
+                <Border.Effect>
+                    <DropShadowEffect Color="#000000" BlurRadius="24" ShadowDepth="4" Opacity="0.5"/>
+                </Border.Effect>
                 <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Background="{DynamicResource AccentBrush}" CornerRadius="8" Width="26" Height="26" Margin="0,0,8,0">
-                        <TextBlock Text="▶" Foreground="#050507" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                    <Border Background="#F59E0B" CornerRadius="7" Width="25" Height="25" Margin="0,0,8,0">
+                        <TextBlock Text="▶" Foreground="#050507" FontWeight="Bold" FontSize="10.5" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,0,0"/>
                     </Border>
-                    <TextBlock Text="TV Local" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                    <Button Content="Ao Vivo" Padding="13,6" Margin="0,0,4,0" Tag="Live" Click="OnNavClick"/>
-                    <Button Content="Filmes" Padding="13,6" Margin="0,0,4,0" Tag="Vod" Click="OnNavClick"/>
-                    <Button Content="Séries" Padding="13,6" Margin="0,0,4,0" Tag="Series" Click="OnNavClick"/>
-                    <Button Content="Favoritos" Padding="13,6" Margin="0,0,8,0" Tag="Favorites" Click="OnNavClick"/>
-                    <Button Content="⊞ Multi-Tela" Padding="11,6" Margin="0,0,4,0" Click="OnOpenMultiStream"/>
-                    <Button Content="📅 EPG" Padding="10,6" Margin="0,0,4,0" Click="OnToggleEpg"/>
-                    <Button Content="◱ PiP" Padding="10,6" Margin="0,0,4,0" Click="OnOpenPipMode"/>
-                    <Button Content="+" ToolTip="Adicionar Lista / EPG" Padding="10,6" Margin="0,0,4,0" Click="OnOpenAddSource"/>
-                    <Button Content="⚙" ToolTip="Configurações e Layouts" Padding="10,6" Click="OnOpenSettings"/>
+                    <TextBlock Text="TV Local" Foreground="#FAFAF9" FontWeight="Bold" FontSize="14.5" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <Button x:Name="CinemaTabLive" Content="Ao Vivo" Style="{StaticResource CinemaPillButton}" Margin="0,0,4,0" Tag="Live" Click="OnNavClick"/>
+                    <Button x:Name="CinemaTabVod" Content="Filmes" Style="{StaticResource CinemaPillButton}" Margin="0,0,4,0" Tag="Vod" Click="OnNavClick"/>
+                    <Button x:Name="CinemaTabSeries" Content="Séries" Style="{StaticResource CinemaPillButton}" Margin="0,0,4,0" Tag="Series" Click="OnNavClick"/>
+                    <Button x:Name="CinemaTabFav" Content="Favoritos" Style="{StaticResource CinemaPillButton}" Margin="0,0,4,0" Tag="Favorites" Click="OnNavClick"/>
+                    <Button Content="Multi-Tela" Style="{StaticResource CinemaPillButton}" Margin="0,0,8,0" Click="OnOpenMultiStream"/>
+                    <Button Content="+" ToolTip="Adicionar Lista / EPG" Style="{StaticResource CinemaIconButton}" FontSize="16" Margin="0,0,5,0" Click="OnOpenAddSource"/>
+                    <Button Content="⚙" ToolTip="Configurações e Layouts" Style="{StaticResource CinemaIconButton}" Click="OnOpenSettings"/>
                 </WrapPanel>
             </Border>
 
@@ -253,10 +254,10 @@
                                 Padding="6,2" Margin="0,0,12,0" VerticalAlignment="Center">
                             <TextBlock Text="STUDIO DECK" FontFamily="Consolas" FontSize="10" Foreground="#22D3EE" FontWeight="Bold"/>
                         </Border>
-                        <Button Content="Grade EPG" Padding="11,5" Margin="0,0,5,0" Tag="Live" Click="OnNavClick"/>
+                        <Button x:Name="StudioTabEpg" Content="Grade EPG" Padding="11,5" Margin="0,0,5,0" Tag="Live" Click="OnNavClick"/>
                         <Button Content="Multi-View" Padding="11,5" Margin="0,0,5,0" Click="OnOpenMultiStream"/>
-                        <Button Content="Filmes" Padding="11,5" Margin="0,0,5,0" Tag="Vod" Click="OnNavClick"/>
-                        <Button Content="Séries" Padding="11,5" Margin="0,0,5,0" Tag="Series" Click="OnNavClick"/>
+                        <Button x:Name="StudioTabVod" Content="Filmes" Padding="11,5" Margin="0,0,5,0" Tag="Vod" Click="OnNavClick"/>
+                        <Button x:Name="StudioTabSeries" Content="Séries" Padding="11,5" Margin="0,0,5,0" Tag="Series" Click="OnNavClick"/>
                     </WrapPanel>
                 </DockPanel>
             </Border>
@@ -279,10 +280,10 @@
                             <TextBlock Text="📺" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Text="TV Local" FontWeight="Bold" FontSize="16" VerticalAlignment="Center" Margin="0,0,16,0"/>
-                        <Button Content="Início" Padding="12,6" Margin="0,0,4,0" Tag="Home" Click="OnBentoNavClick"/>
-                        <Button Content="Ao Vivo" Padding="12,6" Margin="0,0,4,0" Tag="Live" Click="OnBentoNavClick"/>
-                        <Button Content="Filmes" Padding="12,6" Margin="0,0,4,0" Tag="Vod" Click="OnBentoNavClick"/>
-                        <Button Content="Séries" Padding="12,6" Margin="0,0,4,0" Tag="Series" Click="OnBentoNavClick"/>
+                        <Button x:Name="BentoTabHome" Content="Início" Padding="12,6" Margin="0,0,4,0" Tag="Home" Click="OnBentoNavClick"/>
+                        <Button x:Name="BentoTabLive" Content="Ao Vivo" Padding="12,6" Margin="0,0,4,0" Tag="Live" Click="OnBentoNavClick"/>
+                        <Button x:Name="BentoTabVod" Content="Filmes" Padding="12,6" Margin="0,0,4,0" Tag="Vod" Click="OnBentoNavClick"/>
+                        <Button x:Name="BentoTabSeries" Content="Séries" Padding="12,6" Margin="0,0,4,0" Tag="Series" Click="OnBentoNavClick"/>
                     </WrapPanel>
                 </DockPanel>
             </Border>
@@ -322,21 +323,38 @@
 
                         <Border x:Name="VideoHostBorder" Grid.Row="0" Background="#05080F" MouseLeftButtonDown="OnVideoSurfaceMouseDown">
                             <Grid Background="#05080F">
-                                <!-- Overlay escuro quando nenhum canal está ativo -->
-                                <Border x:Name="IdleOverlay" Background="#05080F" Padding="24">
-                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                        <Image Source="pack://application:,,,/Assets/tv-local-logo.png" Width="56" Height="56"
-                                               RenderOptions.BitmapScalingMode="HighQuality" HorizontalAlignment="Center" Margin="0,0,0,12"/>
-                                        <TextBlock Text="Pronto para reproduzir" FontSize="16" FontWeight="SemiBold"
-                                                   Foreground="#E2E8F0" HorizontalAlignment="Center" Margin="0,0,0,4"/>
-                                        <TextBlock Text="Clique em qualquer canal ou filme na grade abaixo para iniciar"
-                                                   FontSize="12.5" Foreground="#64748B" HorizontalAlignment="Center"/>
-                                    </StackPanel>
+                                <!-- Overlay quando nenhum canal está ativo (Clássico/Studio/Bento OU Cinema Ambient) -->
+                                <Border x:Name="IdleOverlay" Background="#050507">
+                                    <Grid>
+                                        <!-- Visual Clássico -->
+                                        <StackPanel x:Name="ClassicIdleContent" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24">
+                                            <Image Source="pack://application:,,,/Assets/tv-local-logo.png" Width="56" Height="56"
+                                                   RenderOptions.BitmapScalingMode="HighQuality" HorizontalAlignment="Center" Margin="0,0,0,12"/>
+                                            <TextBlock Text="Pronto para reproduzir" FontSize="16" FontWeight="SemiBold"
+                                                       Foreground="#E2E8F0" HorizontalAlignment="Center" Margin="0,0,0,4"/>
+                                            <TextBlock Text="Clique em qualquer canal ou filme na grade abaixo para iniciar"
+                                                       FontSize="12.5" Foreground="#64748B" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+
+                                        <!-- Visual Cinema Ambient (antes de escolher canal) -->
+                                        <Grid x:Name="CinemaIdleBg" Visibility="Collapsed">
+                                            <Grid.Background>
+                                                <RadialGradientBrush Center="0.5,0.45" RadiusX="0.7" RadiusY="0.7">
+                                                    <GradientStop Color="#2B2112" Offset="0"/>
+                                                    <GradientStop Color="#050507" Offset="0.85"/>
+                                                </RadialGradientBrush>
+                                            </Grid.Background>
+                                            <local:CinemaHudOverlay x:Name="CinemaIdleHud"/>
+                                        </Grid>
+                                    </Grid>
                                 </Border>
 
                                 <!-- VideoView começa Collapsed para evitar fundo branco nativo do HwndHost antes do playback -->
                                 <vlc:VideoView x:Name="PlayerView" Background="Black" Visibility="Collapsed">
-                                    <Border Background="#01000000" MouseLeftButtonDown="OnVideoSurfaceMouseDown"/>
+                                    <Grid>
+                                        <Border Background="#01000000" MouseLeftButtonDown="OnVideoSurfaceMouseDown"/>
+                                        <local:CinemaHudOverlay x:Name="CinemaLiveHud" Visibility="Collapsed"/>
+                                    </Grid>
                                 </vlc:VideoView>
 
                                 <!-- Overlay quando em PiP ou Janela Própria -->
@@ -647,45 +665,7 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- CINEMA AMBIENT: Dock Horizontal Inferior de Zapping -->
-            <Border x:Name="CinemaDockPanel" Grid.Row="4" Visibility="Collapsed"
-                    Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource BorderBrushDark}"
-                    BorderThickness="1" CornerRadius="16" Padding="12,10" VerticalAlignment="Stretch">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="ZAPPING RÁPIDO" FontSize="10.5" FontWeight="Bold"
-                               Foreground="{DynamicResource AccentTextBrush}" Margin="2,0,0,8"/>
-                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                        <ItemsControl x:Name="CinemaDockList">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal"/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Width="170" Margin="0,0,10,0" CornerRadius="12" Padding="10"
-                                            Background="{Binding CardBg}" BorderBrush="{Binding CardBorder}" BorderThickness="2"
-                                            Cursor="Hand" Tag="{Binding Channel}" MouseLeftButtonUp="OnChannelCardClick">
-                                        <StackPanel>
-                                            <Border Height="68" CornerRadius="8" Background="#0D0C0B" ClipToBounds="True" Margin="0,0,0,7">
-                                                <Grid>
-                                                    <TextBlock Text="{Binding Initials}" Foreground="#FCD34D" FontWeight="Bold" FontSize="18"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                    <Image Source="{Binding LogoUrl, Converter={StaticResource PosterConverter}}" Stretch="Uniform"/>
-                                                </Grid>
-                                            </Border>
-                                            <TextBlock Text="{Binding Channel.Name}" FontWeight="SemiBold" FontSize="12.5"
-                                                       Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
-                                                       TextTrimming="CharacterEllipsis"/>
-                                        </StackPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
-                </DockPanel>
-            </Border>
+            <!-- (Dock Cinema agora flutua diretamente sobre o vídeo via CinemaHudOverlay) -->
 
             <!-- BROADCAST COMMAND DECK: Grade EPG Horizontal -->
             <Border x:Name="StudioEpgMatrixScroll" Grid.Row="4" Visibility="Collapsed"
