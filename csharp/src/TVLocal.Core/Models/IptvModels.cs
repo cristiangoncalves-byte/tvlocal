@@ -101,6 +101,14 @@ public sealed record XtreamAccountInfo(
     int ActiveConnections,
     int MaxConnections);
 
+public enum AppLayoutMode
+{
+    Classic,
+    Cinema,
+    Studio,
+    Bento,
+}
+
 public sealed record AppThemeSettings(
     string PresetName,
     string BackgroundHex,
@@ -119,4 +127,6 @@ public sealed class IptvStoreSnapshot
     public List<string> Recents { get; set; } = [];
     public Dictionary<string, List<EpgProgram>> Epg { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public AppThemeSettings Theme { get; set; } = AppThemeSettings.Default;
+    public AppLayoutMode LayoutMode { get; set; } = AppLayoutMode.Classic;
+    public bool BentoDarkMode { get; set; }
 }

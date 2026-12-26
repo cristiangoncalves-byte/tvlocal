@@ -42,6 +42,15 @@ public partial class MainWindow : Window
         string SeeAllLabel,
         IReadOnlyList<VodPosterCard> Items);
 
+    public sealed record StudioEpgRow(
+        Channel Channel,
+        string IndexLabel,
+        string NowText,
+        string NextText,
+        Brush RowBg,
+        Brush NowBg,
+        Brush NowBorder);
+
     private enum SidebarMode
     {
         Full,
@@ -50,7 +59,6 @@ public partial class MainWindow : Window
     }
 
     private static readonly Brush TransparentBrush = Brushes.Transparent;
-    private static readonly Brush MutedTextBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184));
     private static readonly Brush GoldBrush = new SolidColorBrush(Color.FromRgb(245, 158, 11));
 
     private readonly IptvLibraryService _library = new();
@@ -58,6 +66,7 @@ public partial class MainWindow : Window
     private VlcMediaPlayer? _mediaPlayer;
     private StreamRecorderService? _recorder;
     private readonly DispatcherTimer _recordTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _studioClockTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _searchDebounceTimer = new() { Interval = TimeSpan.FromMilliseconds(160) };
     private PlayerWindow? _detachedWindow;
     private MultiStreamWindow? _multiStreamWindow;
@@ -68,6 +77,7 @@ public partial class MainWindow : Window
     private List<Channel> _filteredChannels = [];
     private Channel? _activeChannel;
     private Channel? _heroChannel;
+    private Channel? _bentoHeroChannel;
 
     private static readonly float[] PlaybackSpeeds = [1.0f, 1.25f, 1.5f, 2.0f, 0.75f];
 
@@ -92,6 +102,11 @@ public partial class MainWindow : Window
             _displayLimit = 120;
             RefreshView();
         };
+        _studioClockTimer.Tick += (_, _) =>
+        {
+            StudioClockText.Text = DateTime.Now.ToString("HH:mm:ss");
+        };
+        _studioClockTimer.Start();
         Loaded += OnLoaded;
         Closed += OnClosed;
     }
@@ -164,7 +179,11 @@ public partial class MainWindow : Window
 
             StartupStatusText.Text = "Carregando biblioteca salva (canais, filmes e EPG)...";
             await _library.LoadAsync();
-            ThemeManager.ApplyTheme(_library.Theme);
+            ThemeManager.ApplyLayoutAndTheme(_library.LayoutMode, _library.Theme, _library.BentoDarkMode);
+            if (_library.LayoutMode == AppLayoutMode.Bento && _activeChannel is null)
+            {
+                _section = "Home";
+            }
 
             StartupStatusText.Text = _library.Channels.Count > 0
                 ? $"Organizando {_library.Channels.Count:N0} itens e categorias..."
@@ -181,6 +200,7 @@ public partial class MainWindow : Window
     private void OnClosed(object? sender, EventArgs e)
     {
         _searchDebounceTimer.Stop();
+        _studioClockTimer.Stop();
         _recordTimer.Stop();
         _recorder?.Dispose();
         _multiStreamWindow?.Close();
@@ -206,21 +226,29 @@ public partial class MainWindow : Window
         {
             var isCurrent = btn.Tag as string == _section;
             btn.Background = isCurrent ? ThemeManager.CurrentAccentSoftBrush : TransparentBrush;
-            btn.Foreground = isCurrent ? ThemeManager.CurrentAccentTextBrush : MutedTextBrush;
+            btn.Foreground = isCurrent ? ThemeManager.CurrentAccentTextBrush : ThemeManager.CurrentMutedBrush;
             btn.FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal;
             btn.HorizontalContentAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         }
+        BentoThemeToggleBtn.Content = _library.BentoDarkMode ? "☀" : "☾";
     }
 
     private void ApplyLayoutState()
     {
         var hasChannels = _library.Channels.Count > 0;
+        var layout = _library.LayoutMode;
         WelcomeHero.Visibility = hasChannels ? Visibility.Collapsed : Visibility.Visible;
 
         if (_isFullscreen)
         {
             SidebarCol.Width = new GridLength(0);
             ViewToolbar.Visibility = Visibility.Collapsed;
+            CinemaTopBar.Visibility = Visibility.Collapsed;
+            StudioTopBar.Visibility = Visibility.Collapsed;
+            BentoTopBar.Visibility = Visibility.Collapsed;
+            CinemaDockPanel.Visibility = Visibility.Collapsed;
+            StudioEpgMatrixScroll.Visibility = Visibility.Collapsed;
+            BentoHomeScroll.Visibility = Visibility.Collapsed;
             EpgCol.Width = new GridLength(0);
             EpgPanel.Visibility = Visibility.Collapsed;
             MainAreaGrid.Margin = new Thickness(0);
@@ -232,6 +260,7 @@ public partial class MainWindow : Window
             StageSplitter.Visibility = Visibility.Collapsed;
             SearchBarPanel.Visibility = Visibility.Collapsed;
             ChannelsScroll.Visibility = Visibility.Collapsed;
+            VodCatalogScroll.Visibility = Visibility.Collapsed;
             StageContainer.Visibility = Visibility.Visible;
             PlayerControlsBar.Visibility = _hideControlsInFullscreen ? Visibility.Collapsed : Visibility.Visible;
             HideControlsBtn.Visibility = Visibility.Visible;
@@ -243,34 +272,49 @@ public partial class MainWindow : Window
         PlayerCardBorder.CornerRadius = new CornerRadius(14);
         PlayerCardBorder.BorderThickness = new Thickness(1);
         VideoHostBorder.CornerRadius = new CornerRadius(13, 13, 0, 0);
-        ViewToolbar.Visibility = Visibility.Visible;
         PlayerControlsBar.Visibility = Visibility.Visible;
         HideControlsBtn.Visibility = Visibility.Collapsed;
         FullscreenBtn.Content = "⛶";
 
-        // Sidebar
-        switch (_sidebarMode)
+        // Reset layout-specific chrome first
+        ViewToolbar.Visibility = layout == AppLayoutMode.Classic ? Visibility.Visible : Visibility.Collapsed;
+        CinemaTopBar.Visibility = layout == AppLayoutMode.Cinema ? Visibility.Visible : Visibility.Collapsed;
+        StudioTopBar.Visibility = layout == AppLayoutMode.Studio ? Visibility.Visible : Visibility.Collapsed;
+        BentoTopBar.Visibility = layout == AppLayoutMode.Bento ? Visibility.Visible : Visibility.Collapsed;
+        CinemaDockPanel.Visibility = Visibility.Collapsed;
+        StudioEpgMatrixScroll.Visibility = Visibility.Collapsed;
+        BentoHomeScroll.Visibility = Visibility.Collapsed;
+
+        // Sidebar visibility per layout
+        if (layout is AppLayoutMode.Cinema or AppLayoutMode.Bento)
         {
-            case SidebarMode.Full:
-                SidebarCol.Width = new GridLength(270);
-                SidebarPanel.Padding = new Thickness(16);
-                BrandTextPanel.Visibility = Visibility.Visible;
-                NavHeaderLabel.Visibility = Visibility.Visible;
-                CategoriesBlock.Visibility = Visibility.Visible;
-                MenuModeBtn.Content = "☰ Menu: Completo";
-                break;
-            case SidebarMode.Compact:
-                SidebarCol.Width = new GridLength(68);
-                SidebarPanel.Padding = new Thickness(8, 14, 8, 14);
-                BrandTextPanel.Visibility = Visibility.Collapsed;
-                NavHeaderLabel.Visibility = Visibility.Collapsed;
-                CategoriesBlock.Visibility = Visibility.Collapsed;
-                MenuModeBtn.Content = "☰ Menu: Reduzido";
-                break;
-            case SidebarMode.Hidden:
-                SidebarCol.Width = new GridLength(0);
-                MenuModeBtn.Content = "☰ Menu: Oculto";
-                break;
+            SidebarCol.Width = new GridLength(0);
+        }
+        else
+        {
+            switch (_sidebarMode)
+            {
+                case SidebarMode.Full:
+                    SidebarCol.Width = new GridLength(270);
+                    SidebarPanel.Padding = new Thickness(16);
+                    BrandTextPanel.Visibility = Visibility.Visible;
+                    NavHeaderLabel.Visibility = Visibility.Visible;
+                    CategoriesBlock.Visibility = Visibility.Visible;
+                    MenuModeBtn.Content = "☰ Menu: Completo";
+                    break;
+                case SidebarMode.Compact:
+                    SidebarCol.Width = new GridLength(68);
+                    SidebarPanel.Padding = new Thickness(8, 14, 8, 14);
+                    BrandTextPanel.Visibility = Visibility.Collapsed;
+                    NavHeaderLabel.Visibility = Visibility.Collapsed;
+                    CategoriesBlock.Visibility = Visibility.Collapsed;
+                    MenuModeBtn.Content = "☰ Menu: Reduzido";
+                    break;
+                case SidebarMode.Hidden:
+                    SidebarCol.Width = new GridLength(0);
+                    MenuModeBtn.Content = "☰ Menu: Oculto";
+                    break;
+            }
         }
 
         if (!hasChannels)
@@ -279,6 +323,21 @@ public partial class MainWindow : Window
             StageSplitter.Visibility = Visibility.Collapsed;
             SearchBarPanel.Visibility = Visibility.Collapsed;
             ChannelsScroll.Visibility = Visibility.Collapsed;
+            VodCatalogScroll.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        // Bento Home Screen
+        if (layout == AppLayoutMode.Bento && _section == "Home")
+        {
+            StageContainer.Visibility = Visibility.Collapsed;
+            StageRow.MinHeight = 0;
+            StageRow.Height = new GridLength(0);
+            StageSplitter.Visibility = Visibility.Collapsed;
+            SearchBarPanel.Visibility = Visibility.Collapsed;
+            ChannelsScroll.Visibility = Visibility.Collapsed;
+            VodCatalogScroll.Visibility = Visibility.Collapsed;
+            BentoHomeScroll.Visibility = Visibility.Visible;
             return;
         }
 
@@ -287,7 +346,7 @@ public partial class MainWindow : Window
         EpgPanel.Visibility = _showEpg ? Visibility.Visible : Visibility.Collapsed;
         ToggleEpgBtn.Content = _showEpg ? "📅 Ocultar EPG" : "📅 Mostrar EPG";
 
-        // Player & Grid (inclui Modo Teatro quando Grid está oculta, e Catálogo VOD/Séries)
+        // Player & Grid
         var isCatalogSection = _section is "Vod" or "Series";
         StageContainer.Visibility = _showPlayer ? Visibility.Visible : Visibility.Collapsed;
         TogglePlayerBtn.Content = _showPlayer ? "◳ Ocultar Player" : "◳ Mostrar Player";
@@ -303,10 +362,11 @@ public partial class MainWindow : Window
             ChannelsScroll.Visibility = isCatalogSection ? Visibility.Collapsed : Visibility.Visible;
             VodCatalogScroll.Visibility = isCatalogSection ? Visibility.Visible : Visibility.Collapsed;
             ChannelsRow.Height = new GridLength(1, GridUnitType.Star);
+            return;
         }
-        else if (!_showGrid)
+
+        if (!_showGrid)
         {
-            // Modo Teatro: vídeo ocupa toda a altura útil
             StageRow.MinHeight = 200;
             StageRow.Height = new GridLength(1, GridUnitType.Star);
             StageSplitter.Visibility = Visibility.Collapsed;
@@ -314,6 +374,31 @@ public partial class MainWindow : Window
             ChannelsScroll.Visibility = Visibility.Collapsed;
             VodCatalogScroll.Visibility = Visibility.Collapsed;
             ChannelsRow.Height = new GridLength(0);
+            return;
+        }
+
+        // Standard split with layout-specific bottom area
+        if (layout == AppLayoutMode.Cinema && !isCatalogSection)
+        {
+            StageRow.MinHeight = 200;
+            StageRow.Height = new GridLength(1, GridUnitType.Star);
+            StageSplitter.Visibility = Visibility.Collapsed;
+            SearchBarPanel.Visibility = Visibility.Collapsed;
+            ChannelsScroll.Visibility = Visibility.Collapsed;
+            VodCatalogScroll.Visibility = Visibility.Collapsed;
+            CinemaDockPanel.Visibility = Visibility.Visible;
+            ChannelsRow.Height = new GridLength(168);
+        }
+        else if (layout == AppLayoutMode.Studio && !isCatalogSection)
+        {
+            StageRow.MinHeight = 160;
+            StageRow.Height = new GridLength(360);
+            StageSplitter.Visibility = Visibility.Visible;
+            SearchBarPanel.Visibility = Visibility.Collapsed;
+            ChannelsScroll.Visibility = Visibility.Collapsed;
+            VodCatalogScroll.Visibility = Visibility.Collapsed;
+            StudioEpgMatrixScroll.Visibility = Visibility.Visible;
+            ChannelsRow.Height = new GridLength(1, GridUnitType.Star);
         }
         else
         {
@@ -349,7 +434,7 @@ public partial class MainWindow : Window
         {
             new("Todas", sectionList.Count,
                 _selectedCategory == "Todas" ? ThemeManager.CurrentAccentSoftBrush : TransparentBrush,
-                _selectedCategory == "Todas" ? ThemeManager.CurrentAccentTextBrush : MutedTextBrush)
+                _selectedCategory == "Todas" ? ThemeManager.CurrentAccentTextBrush : ThemeManager.CurrentMutedBrush)
         };
 
         catRows.AddRange(sectionList
@@ -359,7 +444,7 @@ public partial class MainWindow : Window
                 g.Key,
                 g.Count(),
                 _selectedCategory == g.Key ? ThemeManager.CurrentAccentSoftBrush : TransparentBrush,
-                _selectedCategory == g.Key ? ThemeManager.CurrentAccentTextBrush : MutedTextBrush)));
+                _selectedCategory == g.Key ? ThemeManager.CurrentAccentTextBrush : ThemeManager.CurrentMutedBrush)));
 
         if (!catRows.Any(c => c.Name == _selectedCategory))
         {
@@ -386,7 +471,7 @@ public partial class MainWindow : Window
             VodPosterGrid.ItemsSource = null;
             var removeRecentVis = _section == "Recents" ? Visibility.Visible : Visibility.Collapsed;
             var visibleChannels = _filteredChannels.Take(_displayLimit).ToList();
-            ChannelsGrid.ItemsSource = visibleChannels.Select(c =>
+            var cards = visibleChannels.Select(c =>
             {
                 var guide = _library.GetGuide(c);
                 var sub = guide.Current is not null
@@ -402,15 +487,43 @@ public partial class MainWindow : Window
                     LogoUrl: string.IsNullOrWhiteSpace(c.Logo) ? null : c.Logo,
                     Subtitle: sub,
                     StarSymbol: isFav ? "★" : "☆",
-                    StarBrush: isFav ? GoldBrush : MutedTextBrush,
+                    StarBrush: isFav ? GoldBrush : ThemeManager.CurrentMutedBrush,
                     CardBg: isActive ? ThemeManager.CurrentAccentSoftBrush : ThemeManager.CurrentElevatedBrush,
                     CardBorder: isActive ? ThemeManager.CurrentAccentBrush : ThemeManager.CurrentBorderBrush,
                     RemoveRecentVisibility: removeRecentVis);
             }).ToList();
 
+            ChannelsGrid.ItemsSource = cards;
+            CinemaDockList.ItemsSource = cards.Take(60).ToList();
+
+            StudioEpgList.ItemsSource = visibleChannels.Take(60).Select((c, idx) =>
+            {
+                var guide = _library.GetGuide(c);
+                var isActive = _activeChannel?.Id == c.Id;
+                var nowText = guide.Current is not null
+                    ? $"{guide.Current.Start.ToLocalTime():HH:mm} • {guide.Current.Title}"
+                    : "Transmissão ao vivo";
+                var nextText = guide.Next is not null
+                    ? $"{guide.Next.Start.ToLocalTime():HH:mm} • {guide.Next.Title}"
+                    : "—";
+                return new StudioEpgRow(
+                    c,
+                    (idx + 1).ToString("00"),
+                    nowText,
+                    nextText,
+                    isActive ? ThemeManager.CurrentAccentSoftBrush : TransparentBrush,
+                    guide.Current is not null ? ThemeManager.CurrentAccentSoftBrush : ThemeManager.CurrentCardBrush,
+                    guide.Current is not null ? ThemeManager.CurrentAccentBrush : ThemeManager.CurrentBorderBrush);
+            }).ToList();
+
             var remaining = _filteredChannels.Count - visibleChannels.Count;
             LoadMoreChannelsBtn.Visibility = remaining > 0 ? Visibility.Visible : Visibility.Collapsed;
             LoadMoreChannelsBtn.Content = $"Carregar mais canais (+{Math.Min(120, remaining)} de {remaining} restantes)";
+        }
+
+        if (_library.LayoutMode == AppLayoutMode.Bento && _section == "Home")
+        {
+            PopulateBentoHome();
         }
 
         ClearRecentsBtn.Visibility = _section == "Recents" && _filteredChannels.Count > 0
@@ -519,7 +632,7 @@ public partial class MainWindow : Window
             ActiveChannelTitle.Text = "Selecione um canal abaixo";
             ActiveEpgLine.Text = "Clique em um card para iniciar a reprodução";
             FavActiveBtn.Content = "☆ Favoritar";
-            FavActiveBtn.Foreground = Brushes.White;
+            FavActiveBtn.Foreground = ThemeManager.CurrentTextBrush;
             EpgEmptyText.Text = "Selecione um canal para visualizar a programação.";
             EpgEmptyText.Visibility = Visibility.Visible;
             EpgList.ItemsSource = null;
@@ -529,7 +642,7 @@ public partial class MainWindow : Window
         ActiveChannelTitle.Text = _activeChannel.Name;
         var isFav = _library.IsFavorite(_activeChannel.Id);
         FavActiveBtn.Content = isFav ? "★ Favorito" : "☆ Favoritar";
-        FavActiveBtn.Foreground = isFav ? GoldBrush : Brushes.White;
+        FavActiveBtn.Foreground = isFav ? GoldBrush : ThemeManager.CurrentTextBrush;
 
         var guide = _library.GetGuide(_activeChannel);
         ActiveEpgLine.Text = guide.Current is not null
@@ -580,6 +693,10 @@ public partial class MainWindow : Window
 
         if (_libVlc is null || _mediaPlayer is null || string.IsNullOrWhiteSpace(channel.Url)) return;
 
+        if (_section == "Home")
+        {
+            _section = channel.Kind == StreamKind.Vod ? "Vod" : channel.Kind == StreamKind.Series ? "Series" : "Live";
+        }
         _activeChannel = channel;
         await _library.RecordRecentAsync(channel.Id);
 
@@ -883,10 +1000,143 @@ public partial class MainWindow : Window
         }
     }
 
+    private void PopulateBentoHome()
+    {
+        var hour = DateTime.Now.Hour;
+        var greet = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
+        BentoGreetingTitle.Text = $"{greet}! Meu Dia na TV";
+        var liveCount = _library.Channels.Count(c => c.Kind == StreamKind.Live);
+        BentoGreetingSub.Text = $"{DateTime.Now:dddd, d 'de' MMMM} • {_library.Favorites.Count} favoritos • {liveCount} canais ao vivo";
+
+        var hero = _activeChannel?.Kind == StreamKind.Live
+            ? _activeChannel
+            : _library.Channels.FirstOrDefault(c => c.Kind == StreamKind.Live) ?? _library.Channels.FirstOrDefault();
+        _bentoHeroChannel = hero;
+
+        if (hero is not null)
+        {
+            var guide = _library.GetGuide(hero);
+            BentoHeroTitle.Text = guide.Current is not null ? $"{hero.Name} • {guide.Current.Title}" : hero.Name;
+            BentoHeroSub.Text = hero.Group;
+            var img = new PosterImageConverter().Convert(hero.Logo, typeof(ImageSource), "480", System.Globalization.CultureInfo.CurrentCulture) as ImageSource;
+            BentoHeroImg.Source = img;
+            BentoHeroFallback.Text = hero.Name.Length >= 2 ? hero.Name[..2].ToUpperInvariant() : hero.Name.ToUpperInvariant();
+            BentoHeroFallback.Visibility = img is null ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        ChannelCard ToMiniCard(Channel c)
+        {
+            var g = _library.GetGuide(c);
+            var sub = g.Current is not null ? $"{g.Current.Start.ToLocalTime():HH:mm} • {g.Current.Title}" : c.Group;
+            var init = c.Name.Length >= 2 ? c.Name[..2].ToUpperInvariant() : c.Name.ToUpperInvariant();
+            return new ChannelCard(c, init, c.Logo, sub, "★", GoldBrush, ThemeManager.CurrentCardBrush, ThemeManager.CurrentBorderBrush, Visibility.Collapsed);
+        }
+
+        var recents = _library.Recents
+            .Select(id => _library.Channels.FirstOrDefault(c => c.Id == id))
+            .Where(c => c is not null)
+            .Cast<Channel>()
+            .Take(4)
+            .ToList();
+        if (recents.Count == 0)
+        {
+            recents = _library.Channels.Take(4).ToList();
+        }
+        BentoRecentsList.ItemsSource = recents.Select(ToMiniCard).ToList();
+
+        var favs = _library.Channels.Where(c => _library.IsFavorite(c.Id)).Take(6).ToList();
+        if (favs.Count == 0)
+        {
+            favs = _library.Channels.Where(c => c.Kind == StreamKind.Live).Skip(1).Take(6).ToList();
+        }
+        BentoFavsList.ItemsSource = favs.Select(ToMiniCard).ToList();
+    }
+
+    private void OnBentoNavClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string tag)
+        {
+            _section = tag;
+            _selectedCategory = "Todas";
+            _displayLimit = 120;
+            if (tag == "Live" && _activeChannel is not null)
+            {
+                _showPlayer = true;
+            }
+            RefreshView();
+        }
+    }
+
+    private async void OnBentoToggleDarkClick(object sender, RoutedEventArgs e)
+    {
+        var nextDark = !_library.BentoDarkMode;
+        await _library.UpdateLayoutAsync(AppLayoutMode.Bento, nextDark);
+        ThemeManager.ApplyLayoutAndTheme(AppLayoutMode.Bento, _library.Theme, nextDark);
+        RefreshView();
+    }
+
+    private async void OnBentoPlayHeroClick(object sender, RoutedEventArgs e)
+    {
+        if (_bentoHeroChannel is not null)
+        {
+            _section = _bentoHeroChannel.Kind == StreamKind.Vod ? "Vod" : "Live";
+            await PlayChannelAsync(_bentoHeroChannel);
+        }
+    }
+
+    private void OnBentoSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        SearchBox.Text = BentoSearchBox.Text;
+        if (_section == "Home" && !string.IsNullOrWhiteSpace(BentoSearchBox.Text))
+        {
+            _section = "Live";
+        }
+        _searchDebounceTimer.Stop();
+        _searchDebounceTimer.Start();
+    }
+
+    private async void OnStudioZapKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        var raw = StudioZapBox.Text.Trim();
+        if (string.IsNullOrEmpty(raw)) return;
+
+        var live = _library.Channels.Where(c => c.Kind == StreamKind.Live).ToList();
+        Channel? target = null;
+        if (int.TryParse(raw, out var num) && num >= 1 && num <= live.Count)
+        {
+            target = live[num - 1];
+        }
+        else
+        {
+            target = FuzzySearchService.FilterChannels(_library.Channels, raw).Items.FirstOrDefault();
+        }
+
+        if (target is not null)
+        {
+            StudioZapBox.Text = string.Empty;
+            _section = target.Kind == StreamKind.Live ? "Live" : target.Kind == StreamKind.Vod ? "Vod" : "Series";
+            await PlayChannelAsync(target);
+        }
+    }
+
     private void OnOpenSettings(object sender, RoutedEventArgs e)
     {
+        var prevLayout = _library.LayoutMode;
         var settingsWin = new SettingsWindow(_library) { Owner = this };
-        settingsWin.ThemeApplied += () => RefreshView();
+        settingsWin.ThemeApplied += () =>
+        {
+            if (_library.LayoutMode == AppLayoutMode.Bento && prevLayout != AppLayoutMode.Bento && _activeChannel is null)
+            {
+                _section = "Home";
+            }
+            else if (_library.LayoutMode != AppLayoutMode.Bento && _section == "Home")
+            {
+                _section = "Live";
+            }
+            prevLayout = _library.LayoutMode;
+            RefreshView();
+        };
         settingsWin.ShowDialog();
         if (settingsWin.LibraryChanged)
         {
@@ -1224,8 +1474,8 @@ public partial class MainWindow : Window
         else
         {
             RecordBtn.Content = "⏺ Gravar";
-            RecordBtn.Background = new SolidColorBrush(Color.FromRgb(21, 30, 48));
-            RecordBtn.Foreground = new SolidColorBrush(Color.FromRgb(241, 245, 249));
+            RecordBtn.Background = ThemeManager.CurrentCardBrush;
+            RecordBtn.Foreground = ThemeManager.CurrentTextBrush;
         }
     }
 

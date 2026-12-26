@@ -44,6 +44,8 @@ public sealed class IptvLibraryService
     public IReadOnlyList<string> Recents => _snapshot.Recents;
     public IReadOnlyDictionary<string, List<EpgProgram>> Epg => _snapshot.Epg;
     public AppThemeSettings Theme => _snapshot.Theme ?? AppThemeSettings.Default;
+    public AppLayoutMode LayoutMode => _snapshot.LayoutMode;
+    public bool BentoDarkMode => _snapshot.BentoDarkMode;
 
     public async Task LoadAsync(CancellationToken ct = default)
     {
@@ -100,6 +102,8 @@ public sealed class IptvLibraryService
                     Recents = _snapshot.Recents,
                     Epg = _snapshot.Epg,
                     Theme = _snapshot.Theme,
+                    LayoutMode = _snapshot.LayoutMode,
+                    BentoDarkMode = _snapshot.BentoDarkMode,
                 };
 
                 var tempPath = _storagePath + ".tmp";
@@ -498,6 +502,16 @@ public sealed class IptvLibraryService
     public async Task UpdateThemeAsync(AppThemeSettings theme, CancellationToken ct = default)
     {
         _snapshot.Theme = theme;
+        await SaveAsync(ct);
+    }
+
+    public async Task UpdateLayoutAsync(AppLayoutMode layoutMode, bool? bentoDarkMode = null, CancellationToken ct = default)
+    {
+        _snapshot.LayoutMode = layoutMode;
+        if (bentoDarkMode.HasValue)
+        {
+            _snapshot.BentoDarkMode = bentoDarkMode.Value;
+        }
         await SaveAsync(ct);
     }
 

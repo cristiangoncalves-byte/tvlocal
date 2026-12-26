@@ -8,7 +8,7 @@
         Width="1380" Height="860"
         MinWidth="860" MinHeight="560"
         Background="{DynamicResource BgBrush}"
-        Foreground="#F1F5F9"
+        Foreground="{DynamicResource TextPrimaryBrush}"
         KeyDown="OnWindowKeyDown">
     <Window.Resources>
         <local:PosterImageConverter x:Key="PosterConverter"/>
@@ -172,7 +172,7 @@
                 <RowDefinition x:Name="ChannelsRow" Height="*"/>
             </Grid.RowDefinitions>
 
-            <!-- Barra Superior de Layout & Modos de Transmissão -->
+            <!-- Barra Superior de Layout & Modos de Transmissão (Clássico) -->
             <StackPanel x:Name="ViewToolbar" Grid.Row="0" Margin="0,0,0,10">
                 <WrapPanel Orientation="Horizontal">
                     <Button x:Name="MenuModeBtn" Content="☰ Menu: Completo" ToolTip="Alternar Sidebar: Completo / Reduzido / Oculto (B)"
@@ -209,6 +209,83 @@
                     </DockPanel>
                 </Border>
             </StackPanel>
+
+            <!-- Barra Superior: CINEMA AMBIENT -->
+            <Border x:Name="CinemaTopBar" Grid.Row="0" Visibility="Collapsed" Margin="0,0,0,12"
+                    Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource BorderBrushDark}"
+                    BorderThickness="1" CornerRadius="99" Padding="14,7" HorizontalAlignment="Center">
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="{DynamicResource AccentBrush}" CornerRadius="8" Width="26" Height="26" Margin="0,0,8,0">
+                        <TextBlock Text="▶" Foreground="#050507" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                    </Border>
+                    <TextBlock Text="TV Local" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <Button Content="Ao Vivo" Padding="13,6" Margin="0,0,4,0" Tag="Live" Click="OnNavClick"/>
+                    <Button Content="Filmes" Padding="13,6" Margin="0,0,4,0" Tag="Vod" Click="OnNavClick"/>
+                    <Button Content="Séries" Padding="13,6" Margin="0,0,4,0" Tag="Series" Click="OnNavClick"/>
+                    <Button Content="Favoritos" Padding="13,6" Margin="0,0,8,0" Tag="Favorites" Click="OnNavClick"/>
+                    <Button Content="⊞ Multi-Tela" Padding="11,6" Margin="0,0,4,0" Click="OnOpenMultiStream"/>
+                    <Button Content="📅 EPG" Padding="10,6" Margin="0,0,4,0" Click="OnToggleEpg"/>
+                    <Button Content="◱ PiP" Padding="10,6" Margin="0,0,4,0" Click="OnOpenPipMode"/>
+                    <Button Content="+" ToolTip="Adicionar Lista / EPG" Padding="10,6" Margin="0,0,4,0" Click="OnOpenAddSource"/>
+                    <Button Content="⚙" ToolTip="Configurações e Layouts" Padding="10,6" Click="OnOpenSettings"/>
+                </WrapPanel>
+            </Border>
+
+            <!-- Barra Superior: BROADCAST DECK -->
+            <Border x:Name="StudioTopBar" Grid.Row="0" Visibility="Collapsed" Margin="0,0,0,10"
+                    Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource BorderBrushDark}"
+                    BorderThickness="1" CornerRadius="8" Padding="12,7">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBox x:Name="StudioZapBox" Width="170" Padding="9,5" FontSize="12" Margin="0,0,8,0"
+                                 Tag="Nº ou canal + Enter" KeyDown="OnStudioZapKeyDown"/>
+                        <Border Background="#0D1117" BorderBrush="#10B981" BorderThickness="1" CornerRadius="4"
+                                Padding="8,4" Margin="0,0,8,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="StudioClockText" Text="00:00:00" FontFamily="Consolas" FontSize="11.5"
+                                       Foreground="#34D399" FontWeight="Bold"/>
+                        </Border>
+                        <Button Content="+" ToolTip="Adicionar Fonte / XMLTV" Padding="9,5" Margin="0,0,5,0" Click="OnOpenAddSource"/>
+                        <Button Content="⚙" ToolTip="Configurações e Layouts" Padding="9,5" Click="OnOpenSettings"/>
+                    </StackPanel>
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="TV LOCAL" FontWeight="Bold" FontSize="13.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Border Background="#132A33" BorderBrush="#06B6D4" BorderThickness="1" CornerRadius="4"
+                                Padding="6,2" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Text="STUDIO DECK" FontFamily="Consolas" FontSize="10" Foreground="#22D3EE" FontWeight="Bold"/>
+                        </Border>
+                        <Button Content="Grade EPG" Padding="11,5" Margin="0,0,5,0" Tag="Live" Click="OnNavClick"/>
+                        <Button Content="Multi-View" Padding="11,5" Margin="0,0,5,0" Click="OnOpenMultiStream"/>
+                        <Button Content="Filmes" Padding="11,5" Margin="0,0,5,0" Tag="Vod" Click="OnNavClick"/>
+                        <Button Content="Séries" Padding="11,5" Margin="0,0,5,0" Tag="Series" Click="OnNavClick"/>
+                    </WrapPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Barra Superior: EDITORIAL BENTO -->
+            <Border x:Name="BentoTopBar" Grid.Row="0" Visibility="Collapsed" Margin="0,0,0,12"
+                    Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource BorderBrushDark}"
+                    BorderThickness="1" CornerRadius="16" Padding="14,9">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBox x:Name="BentoSearchBox" Width="210" Padding="10,6" FontSize="12.5" Margin="0,0,8,0"
+                                 Tag="Buscar canal ou filme..." TextChanged="OnBentoSearchChanged"/>
+                        <Button x:Name="BentoThemeToggleBtn" Content="☾" ToolTip="Alternar Claro / Escuro"
+                                Padding="10,6" Margin="0,0,6,0" Click="OnBentoToggleDarkClick"/>
+                        <Button Content="⚙" ToolTip="Configurações e Layouts" Padding="10,6" Margin="0,0,6,0" Click="OnOpenSettings"/>
+                        <Button Content="+ Fonte" Style="{StaticResource PrimaryButton}" Padding="13,6" Click="OnOpenAddSource"/>
+                    </StackPanel>
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="{DynamicResource AccentBrush}" CornerRadius="9" Width="30" Height="30" Margin="0,0,9,0">
+                            <TextBlock Text="📺" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="TV Local" FontWeight="Bold" FontSize="16" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                        <Button Content="Início" Padding="12,6" Margin="0,0,4,0" Tag="Home" Click="OnBentoNavClick"/>
+                        <Button Content="Ao Vivo" Padding="12,6" Margin="0,0,4,0" Tag="Live" Click="OnBentoNavClick"/>
+                        <Button Content="Filmes" Padding="12,6" Margin="0,0,4,0" Tag="Vod" Click="OnBentoNavClick"/>
+                        <Button Content="Séries" Padding="12,6" Margin="0,0,4,0" Tag="Series" Click="OnBentoNavClick"/>
+                    </WrapPanel>
+                </DockPanel>
+            </Border>
 
             <!-- Welcome Hero (quando não há listas) -->
             <Border x:Name="WelcomeHero" Grid.Row="1" Grid.RowSpan="4" Visibility="Collapsed"
@@ -567,6 +644,220 @@
 
                     <Button x:Name="LoadMoreVodBtn" Content="Carregar mais títulos" Visibility="Collapsed"
                             HorizontalAlignment="Center" Margin="0,6,0,14" Padding="18,9" Click="OnLoadMoreClick"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- CINEMA AMBIENT: Dock Horizontal Inferior de Zapping -->
+            <Border x:Name="CinemaDockPanel" Grid.Row="4" Visibility="Collapsed"
+                    Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource BorderBrushDark}"
+                    BorderThickness="1" CornerRadius="16" Padding="12,10" VerticalAlignment="Stretch">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="ZAPPING RÁPIDO" FontSize="10.5" FontWeight="Bold"
+                               Foreground="{DynamicResource AccentTextBrush}" Margin="2,0,0,8"/>
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="CinemaDockList">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Width="170" Margin="0,0,10,0" CornerRadius="12" Padding="10"
+                                            Background="{Binding CardBg}" BorderBrush="{Binding CardBorder}" BorderThickness="2"
+                                            Cursor="Hand" Tag="{Binding Channel}" MouseLeftButtonUp="OnChannelCardClick">
+                                        <StackPanel>
+                                            <Border Height="68" CornerRadius="8" Background="#0D0C0B" ClipToBounds="True" Margin="0,0,0,7">
+                                                <Grid>
+                                                    <TextBlock Text="{Binding Initials}" Foreground="#FCD34D" FontWeight="Bold" FontSize="18"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    <Image Source="{Binding LogoUrl, Converter={StaticResource PosterConverter}}" Stretch="Uniform"/>
+                                                </Grid>
+                                            </Border>
+                                            <TextBlock Text="{Binding Channel.Name}" FontWeight="SemiBold" FontSize="12.5"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <!-- BROADCAST COMMAND DECK: Grade EPG Horizontal -->
+            <Border x:Name="StudioEpgMatrixScroll" Grid.Row="4" Visibility="Collapsed"
+                    Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource BorderBrushDark}"
+                    BorderThickness="1" CornerRadius="8">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="12,8">
+                        <Button DockPanel.Dock="Right" Content="Importar XMLTV" FontSize="11.5" Padding="10,4" Click="OnOpenEpgImport"/>
+                        <TextBlock Text="GRADE EPG HORIZONTAL • AGORA / A SEGUIR" FontFamily="Consolas" FontSize="11"
+                                   FontWeight="Bold" Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="StudioEpgList" Margin="8,0,8,8">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{Binding RowBg}" BorderBrush="{DynamicResource BorderBrushDark}"
+                                            BorderThickness="0,1,0,0" Padding="8,7" Cursor="Hand"
+                                            Tag="{Binding Channel}" MouseLeftButtonUp="OnChannelCardClick">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="42"/>
+                                                <ColumnDefinition Width="180"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding IndexLabel}" FontFamily="Consolas" FontSize="11.5"
+                                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Channel.Name}" FontWeight="SemiBold" FontSize="12.5"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                            <Border Grid.Column="2" Background="{Binding NowBg}" BorderBrush="{Binding NowBorder}"
+                                                    BorderThickness="1" CornerRadius="5" Padding="8,4" Margin="0,0,8,0">
+                                                <TextBlock Text="{Binding NowText}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                            </Border>
+                                            <Border Grid.Column="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushDark}"
+                                                    BorderThickness="1" CornerRadius="5" Padding="8,4" Margin="0,0,8,0">
+                                                <TextBlock Text="{Binding NextText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </Border>
+                                            <Button Grid.Column="4" Content="+⊞" ToolTip="Multi-View" FontSize="11" Padding="7,3"
+                                                    Tag="{Binding Channel}" Click="OnAddToMultiStream"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <!-- EDITORIAL BENTO: Home Modular "Meu Dia na TV" -->
+            <ScrollViewer x:Name="BentoHomeScroll" Grid.Row="1" Grid.RowSpan="4" Visibility="Collapsed"
+                          VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="0,4,4,20">
+                    <DockPanel Margin="0,0,0,18">
+                        <StackPanel>
+                            <TextBlock x:Name="BentoGreetingTitle" Text="Boa noite! Meu Dia na TV" FontSize="26" FontWeight="Bold"/>
+                            <TextBlock x:Name="BentoGreetingSub" Text="" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- Linha 1: Hero Ao Vivo + Continuar Assistindo -->
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.45*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="1*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource BorderBrushDark}"
+                                BorderThickness="1" CornerRadius="18" Padding="20">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Border DockPanel.Dock="Right" Background="{DynamicResource AccentSoftBrush}" CornerRadius="99" Padding="10,4">
+                                        <TextBlock Text="● AO VIVO" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentTextBrush}"/>
+                                    </Border>
+                                    <TextBlock Text="Ao Vivo Agora" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+                                </DockPanel>
+
+                                <Border Height="190" CornerRadius="14" Background="#0F1115" ClipToBounds="True" Margin="0,0,0,12"
+                                        Cursor="Hand" MouseLeftButtonUp="OnBentoPlayHeroClick">
+                                    <Grid>
+                                        <Image x:Name="BentoHeroImg" Stretch="UniformToFill"/>
+                                        <TextBlock x:Name="BentoHeroFallback" Text="TV" FontSize="42" FontWeight="Bold"
+                                                   Foreground="#F8FAFC" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </Border>
+
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="▶  Assistir agora" Style="{StaticResource PrimaryButton}"
+                                            Padding="16,9" Click="OnBentoPlayHeroClick"/>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <TextBlock x:Name="BentoHeroTitle" Text="Selecione um canal" FontSize="16" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="BentoHeroSub" Text="" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource BorderBrushDark}"
+                                BorderThickness="1" CornerRadius="18" Padding="20">
+                            <StackPanel>
+                                <TextBlock Text="Continuar Assistindo" FontSize="17" FontWeight="Bold" Margin="0,0,0,12"/>
+                                <ItemsControl x:Name="BentoRecentsList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource CardBrush}" CornerRadius="12" Padding="10" Margin="0,0,0,8"
+                                                    Cursor="Hand" Tag="{Binding Channel}" MouseLeftButtonUp="OnChannelCardClick">
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Right" Width="28" Height="28" CornerRadius="14"
+                                                            Background="{DynamicResource AccentBrush}" VerticalAlignment="Center">
+                                                        <TextBlock Text="▶" Foreground="White" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                                                    </Border>
+                                                    <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Channel.Name}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding Subtitle}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Linha 2: Favoritos no Ar + Acesso Rápido -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.45*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="1*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource BorderBrushDark}"
+                                BorderThickness="1" CornerRadius="18" Padding="20">
+                            <StackPanel>
+                                <TextBlock Text="Seus Favoritos no Ar" FontSize="17" FontWeight="Bold" Margin="0,0,0,12"/>
+                                <ItemsControl x:Name="BentoFavsList">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Width="210" Background="{DynamicResource CardBrush}" CornerRadius="12" Padding="11" Margin="0,0,10,10"
+                                                    Cursor="Hand" Tag="{Binding Channel}" MouseLeftButtonUp="OnChannelCardClick">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Channel.Name}" FontWeight="Bold" FontSize="13.5" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Subtitle}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Background="{DynamicResource ElevatedBrush}" BorderBrush="{DynamicResource BorderBrushDark}"
+                                BorderThickness="1" CornerRadius="18" Padding="20">
+                            <StackPanel>
+                                <TextBlock Text="Acesso Rápido" FontSize="17" FontWeight="Bold" Margin="0,0,0,12"/>
+                                <UniformGrid Columns="2" Rows="2">
+                                    <Button Content="⊞ Multi-Tela" Padding="12,16" Margin="0,0,6,6" Click="OnOpenMultiStream"/>
+                                    <Button Content="◱ PiP" Padding="12,16" Margin="6,0,0,6" Click="OnOpenPipMode"/>
+                                    <Button Content="📁 Gravações" Padding="12,16" Margin="0,6,6,0" Click="OnOpenRecordingsFolder"/>
+                                    <Button Content="🎨 Layouts" Padding="12,16" Margin="6,6,0,0" Click="OnOpenSettings"/>
+                                </UniformGrid>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

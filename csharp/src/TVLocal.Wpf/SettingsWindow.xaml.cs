@@ -27,6 +27,19 @@ public partial class SettingsWindow : Window
         Brush CardPreview,
         Brush AccentPreview);
 
+    public sealed record LayoutPresetCard(
+        AppLayoutMode Mode,
+        string Name,
+        string Subtitle,
+        string Description,
+        Brush BgPreview,
+        Brush SurfacePreview,
+        Brush CardPreview,
+        Brush AccentPreview,
+        Brush BorderBrush,
+        Thickness BorderThickness,
+        Visibility ActiveBadgeVisibility);
+
     private readonly IptvLibraryService _library;
     private bool _updatingHexInputs;
 
@@ -39,6 +52,7 @@ public partial class SettingsWindow : Window
         _library = library;
         SwitchTab(initialTabIndex);
 
+        LoadLayoutPresets();
         LoadPresets();
         LoadThemeInputs(_library.Theme);
         RefreshSourcesList();
@@ -68,6 +82,34 @@ public partial class SettingsWindow : Window
             ? new SolidColorBrush(Color.FromRgb(252, 165, 165))
             : new SolidColorBrush(Color.FromRgb(147, 197, 253));
         StatusText.Text = message ?? string.Empty;
+    }
+
+    private void LoadLayoutPresets()
+    {
+        var current = _library.LayoutMode;
+        LayoutPresetsList.ItemsSource = ThemeManager.LayoutPresets.Select(p =>
+        {
+            var isActive = p.Mode == current;
+            var accentBrush = MakeBrush(p.AccentHex);
+            return new LayoutPresetCard(
+                p.Mode,
+                p.Name,
+                p.Subtitle,
+                p.Description,
+                MakeBrush(p.BgHex),
+                MakeBrush(p.SurfaceHex),
+                MakeBrush(p.CardHex),
+                accentBrush,
+                isActive ? accentBrush : ThemeManager.CurrentBorderBrush,
+                new Thickness(isActive ? 2 : 1),
+                isActive ? Visibility.Visible : Visibility.Collapsed);
+        }).ToList();
+
+        BentoDarkRow.Visibility = current == AppLayoutMode.Bento ? Visibility.Visible : Visibility.Collapsed;
+        BentoDarkToggleBtn.Content = _library.BentoDarkMode ? "☀ Usar Modo Claro" : "☾ Usar Modo Escuro";
+        ThemePresetsLabel.Text = current == AppLayoutMode.Classic
+            ? "TEMAS PRONTOS"
+            : "TEMAS PRONTOS (APLICADOS AO LAYOUT CLÁSSICO)";
     }
 
     private void LoadPresets()
@@ -230,7 +272,8 @@ public partial class SettingsWindow : Window
             SetBusy(true, "Restaurando backup...");
             var json = await File.ReadAllTextAsync(dialog.FileName);
             await _library.ImportBackupAsync(json);
-            ThemeManager.ApplyTheme(_library.Theme);
+            ThemeManager.ApplyLayoutAndTheme(_library.LayoutMode, _library.Theme, _library.BentoDarkMode);
+            LoadLayoutPresets();
             LoadThemeInputs(_library.Theme);
             RefreshSourcesList();
             LibraryChanged = true;
@@ -240,6 +283,40 @@ public partial class SettingsWindow : Window
         catch (Exception ex)
         {
             SetBusy(false, $"Erro ao importar backup: {ex.Message}", isError: true);
+        }
+    }
+
+    private async void OnLayoutPresetClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not LayoutPresetCard card) return;
+        try
+        {
+            await _library.UpdateLayoutAsync(card.Mode);
+            ThemeManager.ApplyLayoutAndTheme(card.Mode, _library.Theme, _library.BentoDarkMode);
+            LoadLayoutPresets();
+            ThemeApplied?.Invoke();
+            SetBusy(false, $"Layout \"{card.Name}\" ativado e salvo!");
+        }
+        catch (Exception ex)
+        {
+            SetBusy(false, $"Erro ao salvar layout: {ex.Message}", isError: true);
+        }
+    }
+
+    private async void OnToggleBentoDarkModeClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var nextDark = !_library.BentoDarkMode;
+            await _library.UpdateLayoutAsync(AppLayoutMode.Bento, nextDark);
+            ThemeManager.ApplyLayoutAndTheme(AppLayoutMode.Bento, _library.Theme, nextDark);
+            LoadLayoutPresets();
+            ThemeApplied?.Invoke();
+            SetBusy(false, nextDark ? "Editorial Bento (Modo Escuro) ativado!" : "Editorial Bento (Modo Claro) ativado!");
+        }
+        catch (Exception ex)
+        {
+            SetBusy(false, $"Erro ao alternar modo escuro: {ex.Message}", isError: true);
         }
     }
 
@@ -287,10 +364,12 @@ public partial class SettingsWindow : Window
     {
         try
         {
-            ThemeManager.ApplyTheme(theme);
             await _library.UpdateThemeAsync(theme);
+            ThemeManager.ApplyLayoutAndTheme(_library.LayoutMode, theme, _library.BentoDarkMode);
             ThemeApplied?.Invoke();
-            SetBusy(false, $"Tema \"{theme.PresetName}\" aplicado e salvo permanentemente.");
+            SetBusy(false, _library.LayoutMode == AppLayoutMode.Classic
+                ? $"Tema \"{theme.PresetName}\" aplicado e salvo permanentemente."
+                : $"Tema \"{theme.PresetName}\" salvo (mude para o layout Clássico para vê-lo).");
         }
         catch (Exception ex)
         {
