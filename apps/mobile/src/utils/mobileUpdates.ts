@@ -1,9 +1,10 @@
 import { Alert } from 'react-native';
-import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 
+export const MOBILE_OTA_VERSION = '1.0.9';
+
 export function getMobileAppVersion(): string {
-  return Constants.expoConfig?.version ?? '1.0.0';
+  return MOBILE_OTA_VERSION;
 }
 
 export async function checkMobileAppUpdates(

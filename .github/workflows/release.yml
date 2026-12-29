@@ -198,7 +198,9 @@ jobs:
         if: steps.expo_check.outputs.enabled == 'true'
         run: npm ci
 
-      - name: Publish Mobile OTA Update
+      - name: Publish Mobile OTA Update (production & preview)
         if: steps.expo_check.outputs.enabled == 'true'
         working-directory: apps/mobile
-        run: eas update --branch production --message "Release ${{ github.ref_name }}" --non-interactive
+        run: |
+          eas update --branch production --message "Release ${{ github.ref_name }}" --non-interactive
+          eas update --branch preview --message "Release ${{ github.ref_name }}" --non-interactive
