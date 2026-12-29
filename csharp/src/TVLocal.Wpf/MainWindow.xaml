@@ -13,6 +13,98 @@
     <Window.Resources>
         <local:PosterImageConverter x:Key="PosterConverter"/>
 
+        <!-- Estilo adaptável (Cinema / Bento Claro & Escuro / Clássico) para o ComboBox de categorias do catálogo -->
+        <Style x:Key="CatalogComboItemStyle" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="7"
+                                Padding="{TemplateBinding Padding}" Margin="2,1">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CatalogCategoryComboStyle" TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource ElevatedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushDark}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="MinWidth" Value="210"/>
+            <Setter Property="MaxWidth" Value="320"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource CatalogComboItemStyle}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="ToggleBtn" Focusable="False"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          ClickMode="Press" Cursor="Hand">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Bd" Background="{DynamicResource ElevatedBrush}"
+                                                BorderBrush="{DynamicResource BorderBrushDark}"
+                                                BorderThickness="1" CornerRadius="10" Padding="12,0,10,0">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="▾"
+                                                           Foreground="{DynamicResource AccentTextBrush}"
+                                                           FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                                <TextBlock Text="{Binding SelectedItem.DisplayText, RelativeSource={RelativeSource AncestorType=ComboBox}, FallbackValue='Todas as categorias'}"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                                           FontSize="12.5" FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardBrush}"/>
+                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                                <Border Background="{DynamicResource ElevatedBrush}"
+                                        BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="1"
+                                        CornerRadius="12" Padding="4" MinWidth="{TemplateBinding ActualWidth}"
+                                        MaxHeight="360">
+                                    <Border.Effect>
+                                        <DropShadowEffect Color="#000000" BlurRadius="22" ShadowDepth="4" Opacity="0.5"/>
+                                    </Border.Effect>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Card estilo Netflix / Prime Video (Poster 2:3) -->
         <DataTemplate x:Key="VodPosterCardTemplate">
             <StackPanel Width="168" Margin="0,0,14,18" Cursor="Hand"
@@ -210,7 +302,7 @@
                 </Border>
             </StackPanel>
 
-            <!-- Barra Superior: CINEMA AMBIENT (exibida ao navegar no catálogo Filmes/Séries) -->
+            <!-- Barra Superior: CINEMA AMBIENT (exibida ao navegar no catálogo Filmes/Séries/Favoritos/Recentes) -->
             <Border x:Name="CinemaTopBar" Grid.Row="0" Visibility="Collapsed" Margin="0,12,0,12"
                     Background="#CC101116" BorderBrush="#33FFFFFF"
                     BorderThickness="1" CornerRadius="26" Padding="14,7" HorizontalAlignment="Center">
@@ -218,16 +310,35 @@
                     <DropShadowEffect Color="#000000" BlurRadius="24" ShadowDepth="4" Opacity="0.5"/>
                 </Border.Effect>
                 <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Background="#F59E0B" CornerRadius="7" Width="25" Height="25" Margin="0,0,8,0">
-                        <TextBlock Text="▶" Foreground="#050507" FontWeight="Bold" FontSize="10.5" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,0,0"/>
-                    </Border>
-                    <TextBlock Text="TV Local" Foreground="#FAFAF9" FontWeight="Bold" FontSize="14.5" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <Button Cursor="Hand" Background="Transparent" BorderThickness="0" Padding="4,2"
+                            Margin="0,0,10,0" Tag="Live" Click="OnNavClick">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Background="#F59E0B" CornerRadius="7" Width="25" Height="25" Margin="0,0,8,0">
+                                        <TextBlock Text="▶" Foreground="#050507" FontWeight="Bold" FontSize="10.5"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                                    </Border>
+                                    <TextBlock Text="TV Local" Foreground="#FAFAF9" FontWeight="Bold" FontSize="14.5"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
                     <Button x:Name="CinemaTabLive" Content="Ao Vivo" Style="{StaticResource CinemaPillButton}" Margin="0,0,4,0" Tag="Live" Click="OnNavClick"/>
+                    <Button x:Name="CinemaTabChannels" Content="☰ Canais" ToolTip="Abrir explorador completo de canais ao vivo"
+                            Style="{StaticResource CinemaPillButton}" Margin="0,0,4,0" Click="OnCinemaOpenChannelsClick"/>
                     <Button x:Name="CinemaTabVod" Content="Filmes" Style="{StaticResource CinemaPillButton}" Margin="0,0,4,0" Tag="Vod" Click="OnNavClick"/>
                     <Button x:Name="CinemaTabSeries" Content="Séries" Style="{StaticResource CinemaPillButton}" Margin="0,0,4,0" Tag="Series" Click="OnNavClick"/>
-                    <Button x:Name="CinemaTabFav" Content="Favoritos" Style="{StaticResource CinemaPillButton}" Margin="0,0,4,0" Tag="Favorites" Click="OnNavClick"/>
-                    <Button Content="Multi-Tela" Style="{StaticResource CinemaPillButton}" Margin="0,0,8,0" Click="OnOpenMultiStream"/>
-                    <Button Content="+" ToolTip="Adicionar Lista / EPG" Style="{StaticResource CinemaIconButton}" FontSize="16" Margin="0,0,5,0" Click="OnOpenAddSource"/>
+                    <Button x:Name="CinemaTabFav" Content="★ Favoritos" Style="{StaticResource CinemaPillButton}" Margin="0,0,4,0" Tag="Favorites" Click="OnNavClick"/>
+                    <Button x:Name="CinemaTabRec" Content="⏱ Recentes" Style="{StaticResource CinemaPillButton}" Margin="0,0,4,0" Tag="Recents" Click="OnNavClick"/>
+                    <Border Width="1" Height="18" Background="#28FFFFFF" Margin="6,0" VerticalAlignment="Center"/>
+                    <Button Content="Multi-Tela" Style="{StaticResource CinemaPillButton}" Margin="0,0,4,0" Click="OnOpenMultiStream"/>
+                    <Button Content="◱ PiP" ToolTip="Abrir / ativar Mini Player PiP (P)" Style="{StaticResource CinemaPillButton}" Margin="0,0,6,0" Click="OnOpenPipMode"/>
+                    <Button Content="📁" ToolTip="Abrir pasta de gravações" Style="{StaticResource CinemaIconButton}" Margin="0,0,5,0" Click="OnOpenRecordingsFolder"/>
+                    <Button Content="📅" ToolTip="Importar Guia EPG / XMLTV" Style="{StaticResource CinemaIconButton}" Margin="0,0,5,0" Click="OnOpenEpgImport"/>
+                    <Button Content="⛶" ToolTip="Tela Cheia (F / F11)" Style="{StaticResource CinemaIconButton}" Margin="0,0,5,0" Click="OnToggleFullscreen"/>
+                    <Button Content="+" ToolTip="Adicionar Lista M3U / Xtream / XMLTV" Style="{StaticResource CinemaIconButton}" FontSize="16" Margin="0,0,5,0" Click="OnOpenAddSource"/>
                     <Button Content="⚙" ToolTip="Configurações e Layouts" Style="{StaticResource CinemaIconButton}" Click="OnOpenSettings"/>
                 </WrapPanel>
             </Border>
@@ -482,16 +593,79 @@
                 </GridSplitter.Template>
             </GridSplitter>
 
-            <!-- Search Bar -->
-            <DockPanel x:Name="SearchBarPanel" Grid.Row="3" Margin="0,4,0,12">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="ClearRecentsBtn" Content="🗑 Limpar Recentes" Visibility="Collapsed"
-                            FontSize="12" Padding="10,6" Margin="10,0,0,0" Click="OnClearRecentsClick"/>
-                    <TextBlock x:Name="ItemsCountText" VerticalAlignment="Center"
-                               Foreground="#94A3B8" FontSize="12.5" Margin="14,0,0,0"/>
-                </StackPanel>
-                <TextBox x:Name="SearchBox" Tag="Buscar canal, filme, série ou categoria..." TextChanged="OnSearchChanged"/>
-            </DockPanel>
+            <!-- Search Bar + Categorias adaptáveis (quando sidebar está oculta: Cinema / Bento / Clássico Oculto) -->
+            <StackPanel x:Name="SearchBarPanel" Grid.Row="3" Margin="0,4,0,12">
+                <DockPanel>
+                    <StackPanel x:Name="CatalogCategoryControls" DockPanel.Dock="Left" Orientation="Horizontal"
+                                Visibility="Collapsed" VerticalAlignment="Center">
+                        <ComboBox x:Name="CatalogCategoryCombo" Style="{StaticResource CatalogCategoryComboStyle}"
+                                  Margin="0,0,8,0" SelectionChanged="OnCatalogCategoryComboChanged">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Right" Background="{DynamicResource CardBrush}" CornerRadius="99"
+                                                Padding="7,1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Count}" FontSize="10.5"
+                                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding Label}" FontSize="12.5"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button x:Name="ResetCategoryBtn" Content="← Todas" Visibility="Collapsed"
+                                Padding="10,6" FontSize="12" Margin="0,0,10,0" Click="OnResetCategoryClick"/>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="ClearRecentsBtn" Content="🗑 Limpar Recentes" Visibility="Collapsed"
+                                FontSize="12" Padding="10,6" Margin="10,0,0,0" Click="OnClearRecentsClick"/>
+                        <TextBlock x:Name="ItemsCountText" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextMutedBrush}" FontSize="12.5" Margin="14,0,0,0"/>
+                    </StackPanel>
+                    <TextBox x:Name="SearchBox" Tag="Buscar canal, filme, série ou categoria..." TextChanged="OnSearchChanged"/>
+                </DockPanel>
+
+                <ScrollViewer x:Name="CatalogCategoryPillsScroll" Visibility="Collapsed" Margin="0,10,0,0"
+                              HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                              PreviewMouseWheel="OnHorizontalPillsWheel">
+                    <ItemsControl x:Name="CatalogCategoryPills">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Margin="0,0,7,4" Padding="12,5" Cursor="Hand"
+                                        Background="{Binding BgBrush}" Foreground="{Binding TextBrush}"
+                                        BorderBrush="{Binding BorderBrush}" BorderThickness="1"
+                                        Tag="{Binding Name}" Click="OnCategoryClick">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="PillBd" Background="{TemplateBinding Background}"
+                                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                                    CornerRadius="16" Padding="{TemplateBinding Padding}">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="Medium"/>
+                                                    <TextBlock Text="{Binding Count, StringFormat=' ({0})'}" FontSize="11"
+                                                               Opacity="0.72"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="PillBd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </StackPanel>
 
             <!-- Channel Cards Grid (TV ao Vivo / Favoritos / Recentes) -->
             <ScrollViewer x:Name="ChannelsScroll" Grid.Row="4" VerticalScrollBarVisibility="Auto">

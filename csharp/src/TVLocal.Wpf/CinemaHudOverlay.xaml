@@ -53,8 +53,8 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Height" Value="28"/>
-            <Setter Property="MinWidth" Value="165"/>
-            <Setter Property="MaxWidth" Value="260"/>
+            <Setter Property="MinWidth" Value="185"/>
+            <Setter Property="MaxWidth" Value="290"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="ItemContainerStyle" Value="{StaticResource CinemaComboItemStyle}"/>
             <Setter Property="Template">
@@ -71,9 +71,9 @@
                                             <DockPanel>
                                                 <TextBlock DockPanel.Dock="Right" Text="▾" Foreground="#FCD34D"
                                                            FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
-                                                <ContentPresenter Content="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}"
-                                                                  ContentTemplate="{Binding SelectionBoxItemTemplate, RelativeSource={RelativeSource AncestorType=ComboBox}}"
-                                                                  VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                                <TextBlock Text="{Binding SelectedItem.DisplayText, RelativeSource={RelativeSource AncestorType=ComboBox}, FallbackValue='Todas as categorias'}"
+                                                           Foreground="#FAFAF9" FontSize="12" FontWeight="Medium"
+                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Left"/>
                                             </DockPanel>
                                         </Border>
                                         <ControlTemplate.Triggers>
@@ -189,6 +189,10 @@
                             Margin="0,0,4,0" Tag="Vod" Click="OnNavClick"/>
                     <Button x:Name="NavSeriesBtn" Content="Séries" Style="{StaticResource CinemaPillButton}"
                             Margin="0,0,4,0" Tag="Series" Click="OnNavClick"/>
+                    <Button x:Name="NavFavBtn" Content="★ Favoritos" Style="{StaticResource CinemaPillButton}"
+                            Margin="0,0,4,0" Tag="Favorites" Click="OnNavClick"/>
+                    <Button x:Name="NavRecBtn" Content="⏱ Recentes" Style="{StaticResource CinemaPillButton}"
+                            Margin="0,0,4,0" Tag="Recents" Click="OnNavClick"/>
                     <Button x:Name="NavMultiBtn" Content="Multi-Tela" Style="{StaticResource CinemaPillButton}"
                             Margin="0,0,10,0" Click="OnMultiStreamClick"/>
 
@@ -211,6 +215,8 @@
                             Style="{StaticResource CinemaIconButton}" Margin="0,0,5,0" Click="OnTogglePinHudClick"/>
                     <Button x:Name="AddSourceBtn" Content="+" ToolTip="Adicionar lista M3U / Xtream / XMLTV"
                             Style="{StaticResource CinemaIconButton}" FontSize="16" Margin="0,0,5,0" Click="OnAddSourceClick"/>
+                    <Button x:Name="RecordingsBtn" Content="📁" ToolTip="Abrir pasta de gravações"
+                            Style="{StaticResource CinemaIconButton}" Margin="0,0,5,0" Click="OnRecordingsFolderClick"/>
                     <Button x:Name="SettingsBtn" Content="⚙" ToolTip="Configurações e Layouts"
                             Style="{StaticResource CinemaIconButton}" Click="OnSettingsClick"/>
                 </StackPanel>
@@ -402,7 +408,20 @@
                             <Button x:Name="QuickRecBtn" Content="⏱ Recentes" Style="{StaticResource CinemaPillButton}"
                                     Padding="11,4" FontSize="11.5" Margin="0,0,10,0" Tag="Recentes" Click="OnQuickDockCategoryClick"/>
                             <ComboBox x:Name="DockCategoryCombo" Style="{StaticResource CinemaCategoryComboStyle}"
-                                      SelectionChanged="OnDockCategoryComboChanged" DisplayMemberPath="Label"/>
+                                      SelectionChanged="OnDockCategoryComboChanged">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Background="#24FFFFFF" CornerRadius="99"
+                                                    Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Count}" FontSize="10.5" Foreground="#D6D3D1"/>
+                                            </Border>
+                                            <TextBlock Text="{Binding Label}" Foreground="#F5F5F4" FontSize="12.5"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                         </StackPanel>
                     </DockPanel>
 

@@ -10,7 +10,11 @@ namespace TVLocal.Wpf;
 
 public partial class CinemaHudOverlay : UserControl
 {
-    public sealed record CinemaCategoryOption(string Name, string Label, int Count);
+    public sealed record CinemaCategoryOption(string Name, string Label, int Count)
+    {
+        public string DisplayText => $"{Label} ({Count:N0})";
+        public override string ToString() => DisplayText;
+    }
 
     public sealed record ExplorerCategoryItem(
         string Name,
@@ -95,6 +99,7 @@ public partial class CinemaHudOverlay : UserControl
     public event Action? BackToCatalogRequested;
     public event Action? MultiStreamRequested;
     public event Action? AddSourceRequested;
+    public event Action? RecordingsFolderRequested;
     public event Action? SettingsRequested;
     public event Action<string>? SearchTextChanged;
     public event Action<string>? CategorySelected;
@@ -142,10 +147,12 @@ public partial class CinemaHudOverlay : UserControl
     {
         var active = (Style)FindResource("CinemaActivePillButton");
         var normal = (Style)FindResource("CinemaPillButton");
-        NavLiveBtn.Style = !_explorerOpen && section is "Live" or "Favorites" or "Recents" ? active : normal;
+        NavLiveBtn.Style = !_explorerOpen && section == "Live" ? active : normal;
         NavChannelsBtn.Style = _explorerOpen ? active : normal;
         NavVodBtn.Style = !_explorerOpen && section == "Vod" ? active : normal;
         NavSeriesBtn.Style = !_explorerOpen && section == "Series" ? active : normal;
+        NavFavBtn.Style = !_explorerOpen && section == "Favorites" ? active : normal;
+        NavRecBtn.Style = !_explorerOpen && section == "Recents" ? active : normal;
         BackCatalogBtn.Visibility = showBackToCatalog ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -634,6 +641,11 @@ public partial class CinemaHudOverlay : UserControl
     {
         SetChannelExplorerOpen(false, animate: false);
         AddSourceRequested?.Invoke();
+    }
+    private void OnRecordingsFolderClick(object sender, RoutedEventArgs e)
+    {
+        SetChannelExplorerOpen(false, animate: false);
+        RecordingsFolderRequested?.Invoke();
     }
     private void OnSettingsClick(object sender, RoutedEventArgs e)
     {

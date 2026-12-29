@@ -15,6 +15,17 @@ namespace TVLocal.Wpf;
 public partial class MainWindow : Window
 {
     public sealed record CategoryRow(string Name, int Count, Brush BgBrush, Brush TextBrush);
+    public sealed record CatalogCategoryOption(
+        string Name,
+        int Count,
+        Brush BgBrush,
+        Brush BorderBrush,
+        Brush TextBrush)
+    {
+        public string Label => Name == "Todas" ? "Todas as categorias" : Name;
+        public string DisplayText => $"{Label} ({Count:N0})";
+        public override string ToString() => DisplayText;
+    }
     public sealed record EpgRow(string TimeRange, string Title, string? Description, Visibility DescVisibility, Brush CardBg, Brush CardBorder);
     public sealed record ChannelCard(
         Channel Channel,
@@ -94,6 +105,7 @@ public partial class MainWindow : Window
     private bool _fillVideo;
     private bool _isDraggingSeek;
     private bool _isUpdatingSeekUi;
+    private bool _suppressCatalogCategoryCombo;
     private int _speedIndex;
     private GridLength _savedStageHeight = new(405);
 
@@ -172,6 +184,7 @@ public partial class MainWindow : Window
         };
         hud.MultiStreamRequested += () => OpenMultiStream(_activeChannel ?? _detachedWindow?.CurrentChannel);
         hud.AddSourceRequested += () => OnOpenAddSource(this, new RoutedEventArgs());
+        hud.RecordingsFolderRequested += () => OnOpenRecordingsFolder(this, new RoutedEventArgs());
         hud.SettingsRequested += () => OnOpenSettings(this, new RoutedEventArgs());
         hud.SearchTextChanged += q =>
         {
@@ -272,7 +285,7 @@ public partial class MainWindow : Window
 
         var guide = _activeChannel is not null ? _library.GetGuide(_activeChannel) : null;
         var isFav = _activeChannel is not null && _library.IsFavorite(_activeChannel.Id);
-        var showBack = _cinemaWatchingVod && _section is "Vod" or "Series";
+        var showBack = _cinemaWatchingVod && _section is "Vod" or "Series" or "Favorites" or "Recents";
 
         ForEachCinemaHud(h =>
         {
@@ -418,6 +431,7 @@ public partial class MainWindow : Window
         CinemaTabVod.Style = _section == "Vod" ? cinemaActive : cinemaNormal;
         CinemaTabSeries.Style = _section == "Series" ? cinemaActive : cinemaNormal;
         CinemaTabFav.Style = _section == "Favorites" ? cinemaActive : cinemaNormal;
+        CinemaTabRec.Style = _section == "Recents" ? cinemaActive : cinemaNormal;
 
         var primaryBtn = (Style)FindResource("PrimaryButton");
         var secondaryBtn = (Style)FindResource("SecondaryButton");
@@ -440,7 +454,7 @@ public partial class MainWindow : Window
         WelcomeHero.Visibility = hasChannels ? Visibility.Collapsed : Visibility.Visible;
 
         var isCinemaOverlayMode = hasChannels && layout == AppLayoutMode.Cinema &&
-            (_section is "Live" or "Favorites" or "Recents" || _cinemaWatchingVod);
+            (_section == "Live" || _cinemaWatchingVod);
 
         // Toggle visibility of embedded Cinema HUD overlays cleanly
         CinemaLiveHud.Visibility = isCinemaOverlayMode ? Visibility.Visible : Visibility.Collapsed;
@@ -584,7 +598,8 @@ public partial class MainWindow : Window
 
         // Player & Grid
         var isCatalogSection = _section is "Vod" or "Series";
-        var showEmbeddedPlayer = _showPlayer && !(layout == AppLayoutMode.Cinema && isCatalogSection);
+        var isCinemaCatalogSection = layout == AppLayoutMode.Cinema && _section is "Vod" or "Series" or "Favorites" or "Recents";
+        var showEmbeddedPlayer = _showPlayer && !isCinemaCatalogSection;
         StageContainer.Visibility = showEmbeddedPlayer ? Visibility.Visible : Visibility.Collapsed;
         TogglePlayerBtn.Content = _showPlayer ? "◳ Ocultar Player" : "◳ Mostrar Player";
         ToggleGridBtn.Content = _showGrid ? "📺 Ocultar Grade" : "📺 Mostrar Grade";
@@ -677,6 +692,51 @@ public partial class MainWindow : Window
             catRows[0] = catRows[0] with { BgBrush = ThemeManager.CurrentAccentSoftBrush, TextBrush = ThemeManager.CurrentAccentTextBrush };
         }
         CategoriesList.ItemsSource = catRows;
+
+        var sidebarHidden = SidebarCol.Width.Value == 0;
+        var showCatalogCategories = sidebarHidden && catRows.Count > 1;
+        CatalogCategoryControls.Visibility = showCatalogCategories ? Visibility.Visible : Visibility.Collapsed;
+        ResetCategoryBtn.Visibility = sidebarHidden && _selectedCategory != "Todas" ? Visibility.Visible : Visibility.Collapsed;
+
+        var catalogOptions = catRows.Select(c =>
+        {
+            var isSel = c.Name == _selectedCategory;
+            return new CatalogCategoryOption(
+                c.Name,
+                c.Count,
+                isSel ? ThemeManager.CurrentAccentSoftBrush : ThemeManager.CurrentCardBrush,
+                isSel ? ThemeManager.CurrentAccentBrush : ThemeManager.CurrentBorderBrush,
+                isSel ? ThemeManager.CurrentAccentTextBrush : ThemeManager.CurrentTextBrush);
+        }).ToList();
+
+        _suppressCatalogCategoryCombo = true;
+        CatalogCategoryCombo.ItemsSource = catalogOptions;
+        CatalogCategoryCombo.SelectedItem = catalogOptions.FirstOrDefault(c => c.Name == _selectedCategory)
+            ?? catalogOptions.FirstOrDefault();
+        _suppressCatalogCategoryCombo = false;
+
+        if (showCatalogCategories)
+        {
+            var allOpt = catalogOptions.FirstOrDefault(c => c.Name == "Todas");
+            var topPills = catalogOptions
+                .Where(c => c.Name != "Todas")
+                .OrderByDescending(c => c.Count)
+                .Take(20)
+                .ToList();
+            if (_selectedCategory != "Todas" && topPills.All(c => c.Name != _selectedCategory))
+            {
+                var activeOpt = catalogOptions.FirstOrDefault(c => c.Name == _selectedCategory);
+                if (activeOpt is not null) topPills.Insert(0, activeOpt);
+            }
+            if (allOpt is not null) topPills.Insert(0, allOpt);
+            CatalogCategoryPills.ItemsSource = topPills;
+            CatalogCategoryPillsScroll.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            CatalogCategoryPills.ItemsSource = null;
+            CatalogCategoryPillsScroll.Visibility = Visibility.Collapsed;
+        }
 
         var query = SearchBox.Text.Trim();
         var categoryPool = _selectedCategory == "Todas"
@@ -925,9 +985,17 @@ public partial class MainWindow : Window
         {
             _section = channel.Kind == StreamKind.Vod ? "Vod" : channel.Kind == StreamKind.Series ? "Series" : "Live";
         }
-        if (_library.LayoutMode == AppLayoutMode.Cinema && channel.Kind != StreamKind.Live)
+        if (_library.LayoutMode == AppLayoutMode.Cinema)
         {
-            _cinemaWatchingVod = true;
+            if (channel.Kind == StreamKind.Live)
+            {
+                _section = "Live";
+                _cinemaWatchingVod = false;
+            }
+            else
+            {
+                _cinemaWatchingVod = true;
+            }
         }
         _activeChannel = channel;
         await _library.RecordRecentAsync(channel.Id);
@@ -1507,6 +1575,44 @@ public partial class MainWindow : Window
             _selectedCategory = cat;
             _displayLimit = 120;
             RefreshView();
+        }
+    }
+
+    private void OnCinemaOpenChannelsClick(object sender, RoutedEventArgs e)
+    {
+        _section = "Live";
+        _cinemaWatchingVod = false;
+        RefreshView();
+        CinemaLiveHud.SetChannelExplorerOpen(true);
+        CinemaIdleHud.SetChannelExplorerOpen(true);
+    }
+
+    private void OnCatalogCategoryComboChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressCatalogCategoryCombo) return;
+        if (CatalogCategoryCombo.SelectedItem is CatalogCategoryOption opt && opt.Name != _selectedCategory)
+        {
+            _selectedCategory = opt.Name;
+            _displayLimit = 120;
+            RefreshView();
+            VodCatalogScroll.ScrollToTop();
+        }
+    }
+
+    private void OnResetCategoryClick(object sender, RoutedEventArgs e)
+    {
+        _selectedCategory = "Todas";
+        _displayLimit = 120;
+        RefreshView();
+        VodCatalogScroll.ScrollToTop();
+    }
+
+    private void OnHorizontalPillsWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is ScrollViewer sv)
+        {
+            sv.ScrollToHorizontalOffset(sv.HorizontalOffset - e.Delta);
+            e.Handled = true;
         }
     }
 

@@ -1,7 +1,7 @@
 import { Alert } from 'react-native';
 import * as Updates from 'expo-updates';
 
-export const MOBILE_OTA_VERSION = '1.0.9';
+export const MOBILE_OTA_VERSION = '1.0.10';
 
 export function getMobileAppVersion(): string {
   return MOBILE_OTA_VERSION;
