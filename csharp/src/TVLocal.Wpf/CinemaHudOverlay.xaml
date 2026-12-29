@@ -16,6 +16,111 @@
                 </DoubleAnimation.EasingFunction>
             </DoubleAnimation>
         </Storyboard>
+
+        <!-- Estilo escuro translúcido para o ComboBox de categorias no dock -->
+        <Style x:Key="CinemaComboItemStyle" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#F5F5F4"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6"
+                                Padding="{TemplateBinding Padding}" Margin="2,1">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#33F59E0B"/>
+                                <Setter Property="Foreground" Value="#FDE68A"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#55F59E0B"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CinemaCategoryComboStyle" TargetType="ComboBox">
+            <Setter Property="Foreground" Value="#FAFAF9"/>
+            <Setter Property="Background" Value="#1EFFFFFF"/>
+            <Setter Property="BorderBrush" Value="#33FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="MinWidth" Value="165"/>
+            <Setter Property="MaxWidth" Value="260"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource CinemaComboItemStyle}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="ToggleBtn" Focusable="False"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          ClickMode="Press" Cursor="Hand">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Bd" Background="#22FFFFFF" BorderBrush="#33FFFFFF"
+                                                BorderThickness="1" CornerRadius="14" Padding="11,0,9,0">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="▾" Foreground="#FCD34D"
+                                                           FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                                <ContentPresenter Content="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                                  ContentTemplate="{Binding SelectionBoxItemTemplate, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                                  VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                            </DockPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="Background" Value="#33FFFFFF"/>
+                                                <Setter TargetName="Bd" Property="BorderBrush" Value="#99F59E0B"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <Popup x:Name="PART_Popup" Placement="Top" VerticalOffset="-6"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                                <Border Background="#F20D0E14" BorderBrush="#44FFFFFF" BorderThickness="1"
+                                        CornerRadius="12" Padding="4" MinWidth="{TemplateBinding ActualWidth}"
+                                        MaxHeight="340">
+                                    <Border.Effect>
+                                        <DropShadowEffect Color="#000000" BlurRadius="22" ShadowDepth="4" Opacity="0.65"/>
+                                    </Border.Effect>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Clean ListBoxItem container for virtualized Explorer lists -->
+        <Style x:Key="ExplorerListItemStyle" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <ContentPresenter/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <!-- Camada base clicável para revelar/ocultar HUD ou dar duplo clique (Tela Cheia) -->
@@ -33,11 +138,11 @@
                     </LinearGradientBrush>
                 </Border.Background>
             </Border>
-            <Border VerticalAlignment="Bottom" Height="210" IsHitTestVisible="False">
+            <Border VerticalAlignment="Bottom" Height="220" IsHitTestVisible="False">
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                         <GradientStop Color="#00050507" Offset="0"/>
-                        <GradientStop Color="#B8050507" Offset="1"/>
+                        <GradientStop Color="#C4050507" Offset="1"/>
                     </LinearGradientBrush>
                 </Border.Background>
             </Border>
@@ -78,6 +183,8 @@
                     <!-- Navegação principal -->
                     <Button x:Name="NavLiveBtn" Content="Ao Vivo" Style="{StaticResource CinemaActivePillButton}"
                             Margin="0,0,4,0" Tag="Live" Click="OnNavClick"/>
+                    <Button x:Name="NavChannelsBtn" Content="☰ Canais" ToolTip="Abrir lista completa de canais e categorias (C)"
+                            Style="{StaticResource CinemaPillButton}" Margin="0,0,4,0" Click="OnToggleExplorerClick"/>
                     <Button x:Name="NavVodBtn" Content="Filmes" Style="{StaticResource CinemaPillButton}"
                             Margin="0,0,4,0" Tag="Vod" Click="OnNavClick"/>
                     <Button x:Name="NavSeriesBtn" Content="Séries" Style="{StaticResource CinemaPillButton}"
@@ -109,9 +216,9 @@
                 </StackPanel>
             </Border>
 
-            <!-- 2. CARTÃO FLUTUANTE ESQUERDO: INFO AO VIVO + CONTROLES -->
-            <Border x:Name="LeftLiveChip" HorizontalAlignment="Left" VerticalAlignment="Center"
-                    Margin="28,0,0,42" Width="320"
+            <!-- 2. CARTÃO FLUTUANTE ESQUERDO: INFO AO VIVO + CONTROLES (ancorado no topo para nunca colidir com o dock) -->
+            <Border x:Name="LeftLiveChip" HorizontalAlignment="Left" VerticalAlignment="Top"
+                    Margin="28,88,0,0" Width="320"
                     Background="#BD101116" BorderBrush="#2EFFFFFF" BorderThickness="1"
                     CornerRadius="18" Padding="18,16">
                 <Border.RenderTransform>
@@ -141,7 +248,7 @@
 
                     <TextBlock x:Name="LiveTitleText" Text="Escolha um canal" FontSize="22" FontWeight="Bold"
                                Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" Margin="0,0,0,3"/>
-                    <TextBlock x:Name="LiveSubtitleText" Text="Selecione um item no dock inferior para assistir"
+                    <TextBlock x:Name="LiveSubtitleText" Text="Clique em ☰ Canais para navegar pela lista completa"
                                FontSize="12.5" Foreground="#E7E5E4" TextTrimming="CharacterEllipsis" Margin="0,0,0,10"/>
 
                     <!-- Barra de progresso âmbar do programa atual -->
@@ -205,7 +312,7 @@
 
             <!-- 3. GAVETA FLUTUANTE DIREITA: GUIA RÁPIDO • EPG -->
             <Border x:Name="RightEpgDrawer" HorizontalAlignment="Right" VerticalAlignment="Stretch"
-                    Margin="0,84,28,176" Width="306"
+                    Margin="0,88,28,188" Width="306"
                     Background="#BD101116" BorderBrush="#2EFFFFFF" BorderThickness="1"
                     CornerRadius="18" Padding="16">
                 <Border.RenderTransform>
@@ -263,10 +370,10 @@
                 </DockPanel>
             </Border>
 
-            <!-- 4. DOCK INFERIOR FLUTUANTE: ZAPPING CARROSSEL -->
+            <!-- 4. DOCK INFERIOR FLUTUANTE: ZAPPING RÁPIDO + ACESSO TOTAL -->
             <Border x:Name="BottomDock" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                    Margin="28,0,28,20" MaxWidth="1040"
-                    Background="#C4101116" BorderBrush="#2EFFFFFF" BorderThickness="1"
+                    Margin="28,0,28,20" MaxWidth="1100"
+                    Background="#C8101116" BorderBrush="#2EFFFFFF" BorderThickness="1"
                     CornerRadius="20" Padding="14,10,14,11">
                 <Border.RenderTransform>
                     <TranslateTransform x:Name="DockShift" Y="0"/>
@@ -275,26 +382,31 @@
                     <DropShadowEffect Color="#000000" BlurRadius="30" ShadowDepth="8" Opacity="0.58"/>
                 </Border.Effect>
                 <StackPanel>
-                    <!-- Filtro rápido de categorias -->
-                    <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
-                                  Margin="2,0,2,8" PreviewMouseWheel="OnHorizontalWheel">
-                        <ItemsControl x:Name="DockCategoriesList">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal"/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Content="{Binding Label}" Tag="{Binding Name}"
-                                            Style="{Binding ButtonStyle}" Padding="10,3" FontSize="11.5"
-                                            Margin="0,0,5,0" Click="OnCategoryChipClick"/>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
+                    <!-- Barra superior do dock: atalhos rápidos + dropdown com TODAS as categorias + botão Ver Todos -->
+                    <DockPanel Margin="2,0,2,9">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="DockCountText" Text="0 canais" FontSize="11.5" Foreground="#A8A29E"
+                                       VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <Button x:Name="OpenExplorerBtn" Content="☰ Todos os canais"
+                                    ToolTip="Abrir lista vertical completa com busca e categorias (C)"
+                                    Style="{StaticResource CinemaMiniControlButton}"
+                                    Background="#38F59E0B" BorderBrush="#99F59E0B" Foreground="#FDE68A"
+                                    Padding="12,5" FontSize="12" Click="OnToggleExplorerClick"/>
+                        </StackPanel>
 
-                    <!-- Carrossel com setas laterais -->
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="QuickAllBtn" Content="Todas" Style="{StaticResource CinemaActivePillButton}"
+                                    Padding="11,4" FontSize="11.5" Margin="0,0,5,0" Tag="Todas" Click="OnQuickDockCategoryClick"/>
+                            <Button x:Name="QuickFavBtn" Content="★ Favoritos" Style="{StaticResource CinemaPillButton}"
+                                    Padding="11,4" FontSize="11.5" Margin="0,0,5,0" Tag="Favoritos" Click="OnQuickDockCategoryClick"/>
+                            <Button x:Name="QuickRecBtn" Content="⏱ Recentes" Style="{StaticResource CinemaPillButton}"
+                                    Padding="11,4" FontSize="11.5" Margin="0,0,10,0" Tag="Recentes" Click="OnQuickDockCategoryClick"/>
+                            <ComboBox x:Name="DockCategoryCombo" Style="{StaticResource CinemaCategoryComboStyle}"
+                                      SelectionChanged="OnDockCategoryComboChanged" DisplayMemberPath="Label"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- Carrossel com setas laterais amplas para clique fácil com mouse -->
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -302,12 +414,12 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <Button Grid.Column="0" Content="‹" FontSize="20" Width="28" Height="76"
-                                Style="{StaticResource CinemaMiniControlButton}" Padding="0" Margin="0,0,8,0"
+                        <Button Grid.Column="0" Content="‹" FontSize="22" Width="34" Height="76"
+                                Style="{StaticResource CinemaMiniControlButton}" Padding="0" Margin="0,4,8,0"
                                 VerticalAlignment="Top" Click="OnDockScrollLeftClick"/>
 
                         <ScrollViewer x:Name="DockScrollViewer" Grid.Column="1"
-                                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
                                       PreviewMouseWheel="OnHorizontalWheel">
                             <ItemsControl x:Name="CinemaDockList">
                                 <ItemsControl.ItemsPanel>
@@ -317,7 +429,7 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel x:Name="DockCard" Width="154" Margin="0,4,10,2" Cursor="Hand"
+                                        <StackPanel x:Name="DockCard" Width="154" Margin="0,4,10,4" Cursor="Hand"
                                                     Tag="{Binding Channel}"
                                                     MouseLeftButtonUp="OnDockCardClick"
                                                     MouseRightButtonUp="OnDockCardRightClick">
@@ -388,12 +500,199 @@
                             </ItemsControl>
                         </ScrollViewer>
 
-                        <Button Grid.Column="2" Content="›" FontSize="20" Width="28" Height="76"
-                                Style="{StaticResource CinemaMiniControlButton}" Padding="0" Margin="8,0,0,0"
+                        <Button Grid.Column="2" Content="›" FontSize="22" Width="34" Height="76"
+                                Style="{StaticResource CinemaMiniControlButton}" Padding="0" Margin="8,4,0,0"
                                 VerticalAlignment="Top" Click="OnDockScrollRightClick"/>
                     </Grid>
                 </StackPanel>
             </Border>
+
+            <!-- 5. EXPLORADOR COMPLETO DE CANAIS (2 painéis verticais virtualizados p/ mouse) -->
+            <Grid x:Name="ExplorerBackdrop" Visibility="Collapsed" Background="#7A050507"
+                  MouseLeftButtonDown="OnExplorerBackdropMouseDown">
+                <Border x:Name="ChannelExplorerOverlay"
+                        Margin="36,80,36,28" MaxWidth="1120"
+                        Background="#EB0B0C11" BorderBrush="#38FFFFFF" BorderThickness="1"
+                        CornerRadius="22" Padding="18" Opacity="0">
+                    <Border.RenderTransform>
+                        <TranslateTransform x:Name="ExplorerShift" Y="18"/>
+                    </Border.RenderTransform>
+                    <Border.Effect>
+                        <DropShadowEffect Color="#000000" BlurRadius="40" ShadowDepth="10" Opacity="0.72"/>
+                    </Border.Effect>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Cabeçalho com busca instantânea + Manter Aberto + Fechar -->
+                        <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="KeepExplorerOpenBtn" Content="📌 Manter aberto"
+                                        ToolTip="Não fecha a lista automaticamente ao trocar de canal"
+                                        Style="{StaticResource CinemaMiniControlButton}"
+                                        Margin="0,0,8,0" Padding="10,7" Click="OnToggleKeepExplorerClick"/>
+                                <Button x:Name="CloseExplorerBtn" Content="✕ Fechar"
+                                        Style="{StaticResource CinemaMiniControlButton}"
+                                        Padding="12,7" Click="OnCloseExplorerClick"/>
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="Canais ao Vivo" FontSize="19" FontWeight="Bold" Foreground="#FAFAF9"
+                                           VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <Border Background="#2BF59E0B" CornerRadius="99" Padding="9,3" VerticalAlignment="Center">
+                                    <TextBlock x:Name="ExplorerCountBadge" Text="0" FontSize="11.5" FontWeight="Bold"
+                                               Foreground="#FCD34D"/>
+                                </Border>
+                            </StackPanel>
+
+                            <Border Background="#99050507" BorderBrush="#44FFFFFF" BorderThickness="1"
+                                    CornerRadius="12" Padding="10,5" Margin="0,0,14,0" MaxWidth="420">
+                                <DockPanel>
+                                    <Button x:Name="ClearExplorerSearchBtn" DockPanel.Dock="Right" Content="✕"
+                                            Visibility="Collapsed" Cursor="Hand"
+                                            Background="Transparent" BorderThickness="0" Foreground="#A8A29E"
+                                            Padding="6,0" FontSize="12" Click="OnClearExplorerSearchClick"/>
+                                    <TextBlock DockPanel.Dock="Left" Text="🔍" Foreground="#A8A29E" FontSize="12.5"
+                                               VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                    <TextBox x:Name="ExplorerSearchBox" Background="Transparent" BorderThickness="0"
+                                             Foreground="#FAFAF9" CaretBrush="#F59E0B" FontSize="13.5" Padding="0,2"
+                                             Tag="Buscar entre todos os canais ou categorias..."
+                                             TextChanged="OnExplorerSearchChanged" KeyDown="OnExplorerSearchKeyDown"/>
+                                </DockPanel>
+                            </Border>
+                        </DockPanel>
+
+                        <!-- Corpo: Categorias à esquerda + Lista virtualizada de canais à direita -->
+                        <Grid Grid.Row="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="248"/>
+                                <ColumnDefinition Width="14"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Painel esquerdo: TODAS as categorias -->
+                            <Border Grid.Column="0" Background="#14FFFFFF" BorderBrush="#1FFFFFFF"
+                                    BorderThickness="1" CornerRadius="14" Padding="8">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="CATEGORIAS" FontSize="10.5" FontWeight="Bold"
+                                               Foreground="#A8A29E" Margin="8,4,8,8"/>
+                                    <ListBox x:Name="ExplorerCategoriesList" Background="Transparent" BorderThickness="0"
+                                             ItemContainerStyle="{StaticResource ExplorerListItemStyle}"
+                                             VirtualizingPanel.IsVirtualizing="True"
+                                             VirtualizingPanel.VirtualizationMode="Recycling"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{Binding BgBrush}" BorderBrush="{Binding BorderBrush}"
+                                                        BorderThickness="1" CornerRadius="9" Padding="10,8" Margin="0,0,4,3"
+                                                        Cursor="Hand" Tag="{Binding Name}"
+                                                        MouseLeftButtonUp="OnExplorerCategoryClick">
+                                                    <DockPanel>
+                                                        <Border DockPanel.Dock="Right" Background="#20FFFFFF"
+                                                                CornerRadius="99" Padding="7,1" Margin="6,0,0,0">
+                                                            <TextBlock Text="{Binding Count}" FontSize="11"
+                                                                       Foreground="#D6D3D1"/>
+                                                        </Border>
+                                                        <TextBlock Text="{Binding Label}" FontSize="13"
+                                                                   FontWeight="{Binding FontWeight}"
+                                                                   Foreground="{Binding TextBrush}"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   VerticalAlignment="Center"/>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </DockPanel>
+                            </Border>
+
+                            <!-- Painel direito: TODOS os canais filtrados (sem limite de 60!) -->
+                            <Border Grid.Column="2" Background="#0DFFFFFF" BorderBrush="#1FFFFFFF"
+                                    BorderThickness="1" CornerRadius="14" Padding="10">
+                                <Grid>
+                                    <TextBlock x:Name="ExplorerEmptyText" Text="Nenhum canal encontrado para esta busca."
+                                               Foreground="#A8A29E" FontSize="14" HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" Visibility="Collapsed"/>
+                                    <ListBox x:Name="ExplorerChannelsList" Background="Transparent" BorderThickness="0"
+                                             ItemContainerStyle="{StaticResource ExplorerListItemStyle}"
+                                             VirtualizingPanel.IsVirtualizing="True"
+                                             VirtualizingPanel.VirtualizationMode="Recycling"
+                                             VirtualizingPanel.ScrollUnit="Pixel"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{Binding RowBg}" BorderBrush="{Binding RowBorder}"
+                                                        BorderThickness="1" CornerRadius="11" Padding="10,8" Margin="0,0,6,6"
+                                                        Cursor="Hand" Tag="{Binding Channel}"
+                                                        MouseLeftButtonUp="OnExplorerChannelClick"
+                                                        MouseRightButtonUp="OnDockCardRightClick">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="52"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <Border Grid.Column="0" Width="46" Height="34" CornerRadius="7"
+                                                                Background="#1A1815" ClipToBounds="True" HorizontalAlignment="Left">
+                                                            <Grid>
+                                                                <TextBlock Text="{Binding Initials}" Foreground="#FCD34D"
+                                                                           FontWeight="Bold" FontSize="13"
+                                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                <Image Source="{Binding LogoUrl, Converter={StaticResource PosterConverter}}"
+                                                                       Stretch="Uniform" RenderOptions.BitmapScalingMode="LowQuality"/>
+                                                            </Grid>
+                                                        </Border>
+
+                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0,12,0">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <TextBlock Text="{Binding Channel.Name}" FontSize="13.5"
+                                                                           FontWeight="SemiBold" Foreground="{Binding NameBrush}"
+                                                                           TextTrimming="CharacterEllipsis"/>
+                                                                <Border Background="#F59E0B" CornerRadius="4" Padding="5,1"
+                                                                        Margin="8,0,0,0" Visibility="{Binding ActiveBadgeVisibility}">
+                                                                    <TextBlock Text="TOCANDO" FontSize="9" FontWeight="Bold"
+                                                                               Foreground="#050507"/>
+                                                                </Border>
+                                                            </StackPanel>
+                                                            <TextBlock Text="{Binding Subtitle}" FontSize="11.5"
+                                                                       Foreground="#A8A29E" TextTrimming="CharacterEllipsis"
+                                                                       Margin="0,2,0,0"/>
+                                                            <Grid Height="3" Margin="0,5,0,0" MaxWidth="260"
+                                                                  HorizontalAlignment="Left" Width="220"
+                                                                  Visibility="{Binding ProgressVisibility}">
+                                                                <Border Background="#2AFFFFFF" CornerRadius="2"/>
+                                                                <Border Background="#F59E0B" CornerRadius="2"
+                                                                        HorizontalAlignment="Left" Width="{Binding ProgressWidth}"/>
+                                                            </Grid>
+                                                        </StackPanel>
+
+                                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Button Content="{Binding StarSymbol}" Foreground="{Binding StarBrush}"
+                                                                    ToolTip="Favoritar / desfavoritar"
+                                                                    Style="{StaticResource CinemaMiniControlButton}"
+                                                                    Padding="8,5" Margin="0,0,5,0"
+                                                                    Tag="{Binding Channel.Id}" Click="OnExplorerFavClick"/>
+                                                            <Button Content="+⊞" ToolTip="Enviar para Multi-Tela"
+                                                                    Style="{StaticResource CinemaMiniControlButton}"
+                                                                    Padding="8,5"
+                                                                    Tag="{Binding Channel}" Click="OnExplorerMultiClick"/>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
         </Grid>
     </Grid>
 </UserControl>

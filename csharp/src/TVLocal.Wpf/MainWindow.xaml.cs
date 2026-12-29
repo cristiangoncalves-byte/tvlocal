@@ -192,6 +192,12 @@ public partial class MainWindow : Window
             el.Tag = ch;
             OnChannelCardRightClick(el, new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Right));
         };
+        hud.ChannelFavoriteToggled += async channelId =>
+        {
+            await _library.ToggleFavoriteAsync(channelId);
+            RefreshView();
+        };
+        hud.ChannelMultiStreamRequested += ch => OpenMultiStream(ch);
         hud.PlayPauseRequested += () => OnPlayPauseClick(this, new RoutedEventArgs());
         hud.ZapRequested += async delta => await ZapAsync(delta);
         hud.MuteRequested += () => OnMuteClick(this, new RoutedEventArgs());
@@ -232,18 +238,31 @@ public partial class MainWindow : Window
     private void SyncCinemaHuds()
     {
         var live = _library.Channels.Where(c => c.Kind == StreamKind.Live).ToList();
-        var cats = new List<string> { "Todas", "Favoritos", "Recentes" };
-        cats.AddRange(live.Select(c => c.Group).Distinct().OrderBy(g => g));
-        if (!cats.Contains(_cinemaDockCategory)) _cinemaDockCategory = "Todas";
+        var favChannels = _library.Channels.Where(c => _library.IsFavorite(c.Id)).ToList();
+        var recentChannels = _library.Recents
+            .Select(id => _library.Channels.FirstOrDefault(c => c.Id == id))
+            .Where(c => c is not null)
+            .Cast<Channel>()
+            .ToList();
+
+        var categoryOptions = new List<CinemaHudOverlay.CinemaCategoryOption>
+        {
+            new("Todas", "Todas as categorias", live.Count),
+            new("Favoritos", "★ Favoritos", favChannels.Count),
+            new("Recentes", "⏱ Recentes", recentChannels.Count),
+        };
+        categoryOptions.AddRange(
+            live.GroupBy(c => c.Group)
+                .OrderBy(g => g.Key)
+                .Select(g => new CinemaHudOverlay.CinemaCategoryOption(g.Key, g.Key, g.Count())));
+
+        if (!categoryOptions.Any(c => c.Name == _cinemaDockCategory)) _cinemaDockCategory = "Todas";
 
         IEnumerable<Channel> dockPool = _cinemaDockCategory switch
         {
             "Todas" => live,
-            "Favoritos" => _library.Channels.Where(c => _library.IsFavorite(c.Id)),
-            "Recentes" => _library.Recents
-                .Select(id => _library.Channels.FirstOrDefault(c => c.Id == id))
-                .Where(c => c is not null)
-                .Cast<Channel>(),
+            "Favoritos" => favChannels,
+            "Recentes" => recentChannels,
             _ => live.Where(c => c.Group == _cinemaDockCategory),
         };
 
@@ -258,8 +277,8 @@ public partial class MainWindow : Window
         ForEachCinemaHud(h =>
         {
             h.UpdateActiveTab(_section, showBack);
-            h.UpdateCategories(cats, _cinemaDockCategory);
-            h.UpdateDock(filtered, _activeChannel?.Id, c => _library.GetGuide(c));
+            h.UpdateCategories(categoryOptions, _cinemaDockCategory);
+            h.UpdateDock(filtered, _activeChannel?.Id, c => _library.GetGuide(c), c => _library.IsFavorite(c.Id));
             h.UpdateChannelState(_activeChannel, guide, isFav);
         });
         SyncCinemaPlaybackState();
@@ -1953,9 +1972,22 @@ public partial class MainWindow : Window
         {
             ToggleFullscreen();
         }
+        else if (e.Key == Key.Escape && _library.LayoutMode == AppLayoutMode.Cinema &&
+                 (CinemaLiveHud.IsExplorerOpen || CinemaIdleHud.IsExplorerOpen))
+        {
+            CinemaLiveHud.SetChannelExplorerOpen(false, animate: true);
+            CinemaIdleHud.SetChannelExplorerOpen(false, animate: true);
+            e.Handled = true;
+        }
         else if (e.Key == Key.Escape && _isFullscreen)
         {
             ToggleFullscreen();
+        }
+        else if (e.Key == Key.C && !_isFullscreen && _library.LayoutMode == AppLayoutMode.Cinema)
+        {
+            e.Handled = true;
+            if (CinemaLiveHud.Visibility == Visibility.Visible) CinemaLiveHud.ToggleChannelExplorer();
+            else if (CinemaIdleHud.Visibility == Visibility.Visible) CinemaIdleHud.ToggleChannelExplorer();
         }
         else if (e.Key == Key.H && _isFullscreen)
         {

@@ -10,7 +10,16 @@ namespace TVLocal.Wpf;
 
 public partial class CinemaHudOverlay : UserControl
 {
-    public sealed record CinemaCategoryChip(string Name, string Label, Style ButtonStyle);
+    public sealed record CinemaCategoryOption(string Name, string Label, int Count);
+
+    public sealed record ExplorerCategoryItem(
+        string Name,
+        string Label,
+        int Count,
+        Brush BgBrush,
+        Brush BorderBrush,
+        Brush TextBrush,
+        FontWeight FontWeight);
 
     public sealed record CinemaEpgItem(
         string TimeRange,
@@ -31,6 +40,20 @@ public partial class CinemaHudOverlay : UserControl
         Visibility ProgressVisibility,
         double ProgressWidth);
 
+    public sealed record ExplorerChannelItem(
+        Channel Channel,
+        string Initials,
+        string? LogoUrl,
+        string Subtitle,
+        string StarSymbol,
+        Brush StarBrush,
+        Brush RowBg,
+        Brush RowBorder,
+        Brush NameBrush,
+        Visibility ActiveBadgeVisibility,
+        Visibility ProgressVisibility,
+        double ProgressWidth);
+
     private static readonly SolidColorBrush AmberBorder = Freeze(new SolidColorBrush(Color.FromRgb(245, 158, 11)));
     private static readonly SolidColorBrush SubtleBorder = Freeze(new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)));
     private static readonly SolidColorBrush ActiveNameBrush = Freeze(new SolidColorBrush(Color.FromRgb(255, 255, 255)));
@@ -38,13 +61,19 @@ public partial class CinemaHudOverlay : UserControl
     private static readonly SolidColorBrush AmberSoftBg = Freeze(new SolidColorBrush(Color.FromArgb(44, 245, 158, 11)));
     private static readonly SolidColorBrush AmberSoftBorder = Freeze(new SolidColorBrush(Color.FromArgb(140, 245, 158, 11)));
     private static readonly SolidColorBrush GlassItemBg = Freeze(new SolidColorBrush(Color.FromArgb(20, 255, 255, 255)));
+    private static readonly SolidColorBrush RowRestBg = Freeze(new SolidColorBrush(Color.FromArgb(14, 255, 255, 255)));
+    private static readonly SolidColorBrush RowRestBorder = Freeze(new SolidColorBrush(Color.FromArgb(20, 255, 255, 255)));
+    private static readonly SolidColorBrush MutedBrush = Freeze(new SolidColorBrush(Color.FromRgb(168, 162, 158)));
 
-    private readonly DispatcherTimer _autoHideTimer = new() { Interval = TimeSpan.FromSeconds(4.5) };
+    private readonly DispatcherTimer _autoHideTimer = new() { Interval = TimeSpan.FromSeconds(6) };
     private bool _hudVisible = true;
     private bool _epgOpen = true;
+    private bool _explorerOpen;
+    private bool _keepExplorerOpen;
     private bool _hudPinned;
     private bool _searchExpanded;
     private bool _suppressSearchEvent;
+    private bool _suppressCategoryCombo;
     private bool _suppressVolumeEvent;
     private bool _isDraggingSeek;
     private bool _isUpdatingSeekUi;
@@ -60,6 +89,8 @@ public partial class CinemaHudOverlay : UserControl
         }
     }
 
+    public bool IsExplorerOpen => _explorerOpen;
+
     public event Action<string>? NavRequested;
     public event Action? BackToCatalogRequested;
     public event Action? MultiStreamRequested;
@@ -69,6 +100,8 @@ public partial class CinemaHudOverlay : UserControl
     public event Action<string>? CategorySelected;
     public event Action<Channel>? ChannelSelected;
     public event Action<FrameworkElement, Channel>? ChannelContextRequested;
+    public event Action<string>? ChannelFavoriteToggled;
+    public event Action<Channel>? ChannelMultiStreamRequested;
     public event Action? PlayPauseRequested;
     public event Action<int>? ZapRequested;
     public event Action? MuteRequested;
@@ -109,9 +142,10 @@ public partial class CinemaHudOverlay : UserControl
     {
         var active = (Style)FindResource("CinemaActivePillButton");
         var normal = (Style)FindResource("CinemaPillButton");
-        NavLiveBtn.Style = section is "Live" or "Favorites" or "Recents" ? active : normal;
-        NavVodBtn.Style = section == "Vod" ? active : normal;
-        NavSeriesBtn.Style = section == "Series" ? active : normal;
+        NavLiveBtn.Style = !_explorerOpen && section is "Live" or "Favorites" or "Recents" ? active : normal;
+        NavChannelsBtn.Style = _explorerOpen ? active : normal;
+        NavVodBtn.Style = !_explorerOpen && section == "Vod" ? active : normal;
+        NavSeriesBtn.Style = !_explorerOpen && section == "Series" ? active : normal;
         BackCatalogBtn.Visibility = showBackToCatalog ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -122,7 +156,7 @@ public partial class CinemaHudOverlay : UserControl
             LiveStatusLabel.Text = "PRONTO";
             LiveGroupText.Text = "Cinema Ambient";
             LiveTitleText.Text = "Escolha um canal";
-            LiveSubtitleText.Text = "Clique em qualquer miniatura no dock inferior para assistir";
+            LiveSubtitleText.Text = "Clique em ☰ Canais para navegar pela lista completa";
             LiveProgressFill.Width = 0;
             HudFavBtn.Content = "☆";
             HudFavBtn.Foreground = ActiveNameBrush;
@@ -201,21 +235,48 @@ public partial class CinemaHudOverlay : UserControl
         HudEpgEmptyText.Visibility = Visibility.Collapsed;
     }
 
-    public void UpdateCategories(IEnumerable<string> categories, string selectedCategory)
+    public void UpdateCategories(IReadOnlyList<CinemaCategoryOption> categories, string selectedCategory)
     {
         var active = (Style)FindResource("CinemaActivePillButton");
         var normal = (Style)FindResource("CinemaPillButton");
-        DockCategoriesList.ItemsSource = categories.Take(16).Select(cat =>
-            new CinemaCategoryChip(
-                cat,
-                cat == "Favoritos" ? "★ Favoritos" : cat == "Recentes" ? "⏱ Recentes" : cat,
-                cat == selectedCategory ? active : normal)).ToList();
+        QuickAllBtn.Style = selectedCategory == "Todas" ? active : normal;
+        QuickFavBtn.Style = selectedCategory == "Favoritos" ? active : normal;
+        QuickRecBtn.Style = selectedCategory == "Recentes" ? active : normal;
+
+        _suppressCategoryCombo = true;
+        DockCategoryCombo.ItemsSource = categories;
+        var selectedOption = categories.FirstOrDefault(c => c.Name == selectedCategory) ?? categories.FirstOrDefault();
+        DockCategoryCombo.SelectedItem = selectedOption;
+        _suppressCategoryCombo = false;
+
+        ExplorerCategoriesList.ItemsSource = categories.Select(c =>
+        {
+            var isSel = c.Name == selectedCategory;
+            return new ExplorerCategoryItem(
+                c.Name,
+                c.Label,
+                c.Count,
+                isSel ? AmberSoftBg : Brushes.Transparent,
+                isSel ? AmberSoftBorder : Brushes.Transparent,
+                isSel ? ActiveNameBrush : InactiveNameBrush,
+                isSel ? FontWeights.Bold : FontWeights.Normal);
+        }).ToList();
     }
 
-    public void UpdateDock(IEnumerable<Channel> channels, string? activeChannelId, Func<Channel, NowAndNextPrograms> getGuide)
+    public void UpdateDock(
+        IReadOnlyList<Channel> channels,
+        string? activeChannelId,
+        Func<Channel, NowAndNextPrograms> getGuide,
+        Func<Channel, bool> isFavorite)
     {
         var now = DateTimeOffset.UtcNow;
-        CinemaDockList.ItemsSource = channels.Take(60).Select(c =>
+        DockCountText.Text = $"{channels.Count:N0} {(channels.Count == 1 ? "canal" : "canais")}";
+        OpenExplorerBtn.Content = $"☰ Todos ({channels.Count:N0})";
+        ExplorerCountBadge.Text = $"{channels.Count:N0}";
+        ExplorerEmptyText.Visibility = channels.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        // Dock horizontal: até 120 cards rápidos (mantém carrossel leve)
+        CinemaDockList.ItemsSource = channels.Take(120).Select(c =>
         {
             var isActive = c.Id == activeChannelId;
             var guide = getGuide(c);
@@ -237,6 +298,41 @@ public partial class CinemaHudOverlay : UserControl
                 isActive ? ActiveNameBrush : InactiveNameBrush,
                 hasBar ? Visibility.Visible : Visibility.Collapsed,
                 150 * pct);
+        }).ToList();
+
+        // Explorador vertical: 100% dos canais filtrados (virtualizado, zero lag!)
+        ExplorerChannelsList.ItemsSource = channels.Select(c =>
+        {
+            var isActive = c.Id == activeChannelId;
+            var fav = isFavorite(c);
+            var guide = getGuide(c);
+            double pct = 0;
+            var hasBar = false;
+            string subtitle;
+            if (guide.Current is not null && guide.Current.Stop > guide.Current.Start)
+            {
+                hasBar = true;
+                pct = Math.Clamp((now - guide.Current.Start).TotalSeconds / (guide.Current.Stop - guide.Current.Start).TotalSeconds, 0, 1);
+                subtitle = $"{guide.Current.Start.ToLocalTime():HH:mm} – {guide.Current.Stop.ToLocalTime():HH:mm} • {guide.Current.Title}";
+            }
+            else
+            {
+                subtitle = string.IsNullOrWhiteSpace(c.Group) ? "TV ao Vivo" : c.Group;
+            }
+            var initials = c.Name.Length >= 2 ? c.Name[..2].ToUpperInvariant() : c.Name.ToUpperInvariant();
+            return new ExplorerChannelItem(
+                c,
+                initials,
+                string.IsNullOrWhiteSpace(c.Logo) ? null : c.Logo,
+                subtitle,
+                fav ? "★" : "☆",
+                fav ? AmberBorder : MutedBrush,
+                isActive ? AmberSoftBg : RowRestBg,
+                isActive ? AmberBorder : RowRestBorder,
+                isActive ? ActiveNameBrush : InactiveNameBrush,
+                isActive ? Visibility.Visible : Visibility.Collapsed,
+                hasBar ? Visibility.Visible : Visibility.Collapsed,
+                220 * pct);
         }).ToList();
     }
 
@@ -273,14 +369,84 @@ public partial class CinemaHudOverlay : UserControl
     {
         _suppressSearchEvent = true;
         CinemaSearchBox.Text = query;
+        ExplorerSearchBox.Text = query;
+        ClearExplorerSearchBtn.Visibility = string.IsNullOrEmpty(query) ? Visibility.Collapsed : Visibility.Visible;
         _suppressSearchEvent = false;
     }
+
+    public void SetChannelExplorerOpen(bool open, bool animate = true)
+    {
+        _explorerOpen = open;
+        if (open)
+        {
+            ShowHud();
+            _autoHideTimer.Stop();
+            ExplorerBackdrop.Visibility = Visibility.Visible;
+            LeftLiveChip.Visibility = Visibility.Collapsed;
+            RightEpgDrawer.Visibility = Visibility.Collapsed;
+            BottomDock.Visibility = Visibility.Collapsed;
+
+            if (animate)
+            {
+                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                ChannelExplorerOverlay.BeginAnimation(OpacityProperty, new DoubleAnimation(ChannelExplorerOverlay.Opacity, 1, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
+                ExplorerShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(18, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+            }
+            else
+            {
+                ChannelExplorerOverlay.Opacity = 1;
+                ExplorerShift.Y = 0;
+            }
+            Dispatcher.BeginInvoke(() => ExplorerSearchBox.Focus(), DispatcherPriority.Input);
+        }
+        else
+        {
+            LeftLiveChip.Visibility = Visibility.Visible;
+            if (_epgOpen) RightEpgDrawer.Visibility = Visibility.Visible;
+            BottomDock.Visibility = Visibility.Visible;
+
+            if (animate)
+            {
+                var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+                var fade = new DoubleAnimation(ChannelExplorerOverlay.Opacity, 0, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease };
+                fade.Completed += (_, _) =>
+                {
+                    if (!_explorerOpen) ExplorerBackdrop.Visibility = Visibility.Collapsed;
+                };
+                ChannelExplorerOverlay.BeginAnimation(OpacityProperty, fade);
+                ExplorerShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(ExplorerShift.Y, 14, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease });
+            }
+            else
+            {
+                ChannelExplorerOverlay.Opacity = 0;
+                ExplorerBackdrop.Visibility = Visibility.Collapsed;
+            }
+
+            if (!_isIdleMode && !_hudPinned)
+            {
+                _autoHideTimer.Start();
+            }
+        }
+
+        // Atualiza destaque do botão ☰ Canais
+        var active = (Style)FindResource("CinemaActivePillButton");
+        var normal = (Style)FindResource("CinemaPillButton");
+        NavChannelsBtn.Style = _explorerOpen ? active : normal;
+    }
+
+    public void ToggleChannelExplorer() => SetChannelExplorerOpen(!_explorerOpen, animate: true);
 
     public void SetEpgDrawerOpen(bool open, bool animate = true)
     {
         _epgOpen = open;
         EpgToggleBtn.BorderBrush = open ? AmberBorder : SubtleBorder;
         EpgToggleBtn.Background = open ? AmberSoftBg : new SolidColorBrush(Color.FromArgb(26, 255, 255, 255));
+
+        if (_explorerOpen)
+        {
+            RightEpgDrawer.Visibility = Visibility.Collapsed;
+            return;
+        }
 
         if (!animate)
         {
@@ -309,10 +475,20 @@ public partial class CinemaHudOverlay : UserControl
         }
     }
 
-    public void ToggleEpgDrawer() => SetEpgDrawerOpen(!_epgOpen, animate: true);
+    public void ToggleEpgDrawer()
+    {
+        if (_explorerOpen) SetChannelExplorerOpen(false, animate: false);
+        SetEpgDrawerOpen(!_epgOpen, animate: true);
+    }
 
     public void ToggleSearch()
     {
+        if (_explorerOpen)
+        {
+            Dispatcher.BeginInvoke(() => ExplorerSearchBox.Focus(), DispatcherPriority.Input);
+            return;
+        }
+
         _searchExpanded = !_searchExpanded;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         SearchHost.BeginAnimation(WidthProperty, new DoubleAnimation(_searchExpanded ? 190 : 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
@@ -340,7 +516,7 @@ public partial class CinemaHudOverlay : UserControl
             LeftChipShift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-14, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
             DockShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(14, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
         }
-        if (!_isIdleMode && !_hudPinned)
+        if (!_isIdleMode && !_hudPinned && !_explorerOpen)
         {
             _autoHideTimer.Start();
         }
@@ -348,7 +524,7 @@ public partial class CinemaHudOverlay : UserControl
 
     public void HideHud()
     {
-        if (_isIdleMode || _hudPinned) return;
+        if (_isIdleMode || _hudPinned || _explorerOpen || DockCategoryCombo.IsDropDownOpen) return;
         _autoHideTimer.Stop();
         _hudVisible = false;
         var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
@@ -362,7 +538,8 @@ public partial class CinemaHudOverlay : UserControl
 
     private void OnAutoHideTick(object? sender, EventArgs e)
     {
-        if (_isIdleMode || _hudPinned || _searchExpanded ||
+        if (_isIdleMode || _hudPinned || _explorerOpen || _searchExpanded ||
+            DockCategoryCombo.IsDropDownOpen ||
             TopPillBar.IsMouseOver || LeftLiveChip.IsMouseOver ||
             RightEpgDrawer.IsMouseOver || BottomDock.IsMouseOver ||
             CinemaSearchBox.IsKeyboardFocusWithin)
@@ -380,6 +557,12 @@ public partial class CinemaHudOverlay : UserControl
     private void OnBackgroundMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (!ReferenceEquals(e.OriginalSource, OverlaySurface)) return;
+        if (_explorerOpen)
+        {
+            SetChannelExplorerOpen(false, animate: true);
+            e.Handled = true;
+            return;
+        }
         if (e.ClickCount == 2)
         {
             VideoDoubleClicked?.Invoke();
@@ -390,6 +573,15 @@ public partial class CinemaHudOverlay : UserControl
         else ShowHud();
     }
 
+    private void OnExplorerBackdropMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, ExplorerBackdrop))
+        {
+            SetChannelExplorerOpen(false, animate: true);
+            e.Handled = true;
+        }
+    }
+
     private static string FormatTimeMs(long ms)
     {
         if (ms <= 0) return "00:00";
@@ -398,13 +590,35 @@ public partial class CinemaHudOverlay : UserControl
     }
 
     // Event handlers
-    private void OnBrandClick(object sender, RoutedEventArgs e) => NavRequested?.Invoke("Live");
-    private void OnBackToCatalogClick(object sender, RoutedEventArgs e) => BackToCatalogRequested?.Invoke();
+    private void OnBrandClick(object sender, RoutedEventArgs e)
+    {
+        SetChannelExplorerOpen(false, animate: false);
+        NavRequested?.Invoke("Live");
+    }
+    private void OnBackToCatalogClick(object sender, RoutedEventArgs e)
+    {
+        SetChannelExplorerOpen(false, animate: false);
+        BackToCatalogRequested?.Invoke();
+    }
     private void OnNavClick(object sender, RoutedEventArgs e)
     {
+        SetChannelExplorerOpen(false, animate: false);
         if (sender is Button btn && btn.Tag is string tag) NavRequested?.Invoke(tag);
     }
-    private void OnMultiStreamClick(object sender, RoutedEventArgs e) => MultiStreamRequested?.Invoke();
+    private void OnToggleExplorerClick(object sender, RoutedEventArgs e) => ToggleChannelExplorer();
+    private void OnCloseExplorerClick(object sender, RoutedEventArgs e) => SetChannelExplorerOpen(false, animate: true);
+    private void OnToggleKeepExplorerClick(object sender, RoutedEventArgs e)
+    {
+        _keepExplorerOpen = !_keepExplorerOpen;
+        KeepExplorerOpenBtn.BorderBrush = _keepExplorerOpen ? AmberBorder : SubtleBorder;
+        KeepExplorerOpenBtn.Background = _keepExplorerOpen ? AmberSoftBg : new SolidColorBrush(Color.FromArgb(34, 255, 255, 255));
+        KeepExplorerOpenBtn.Foreground = _keepExplorerOpen ? ActiveNameBrush : InactiveNameBrush;
+    }
+    private void OnMultiStreamClick(object sender, RoutedEventArgs e)
+    {
+        SetChannelExplorerOpen(false, animate: false);
+        MultiStreamRequested?.Invoke();
+    }
     private void OnToggleSearchClick(object sender, RoutedEventArgs e) => ToggleSearch();
     private void OnToggleEpgClick(object sender, RoutedEventArgs e) => ToggleEpgDrawer();
     private void OnCloseEpgClick(object sender, RoutedEventArgs e) => SetEpgDrawerOpen(false, animate: true);
@@ -416,13 +630,41 @@ public partial class CinemaHudOverlay : UserControl
         if (_hudPinned) ShowHud();
         else _autoHideTimer.Start();
     }
-    private void OnAddSourceClick(object sender, RoutedEventArgs e) => AddSourceRequested?.Invoke();
-    private void OnSettingsClick(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
+    private void OnAddSourceClick(object sender, RoutedEventArgs e)
+    {
+        SetChannelExplorerOpen(false, animate: false);
+        AddSourceRequested?.Invoke();
+    }
+    private void OnSettingsClick(object sender, RoutedEventArgs e)
+    {
+        SetChannelExplorerOpen(false, animate: false);
+        SettingsRequested?.Invoke();
+    }
     private void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
         if (_suppressSearchEvent) return;
         ShowHud();
-        SearchTextChanged?.Invoke(CinemaSearchBox.Text.Trim());
+        var q = CinemaSearchBox.Text.Trim();
+        _suppressSearchEvent = true;
+        ExplorerSearchBox.Text = CinemaSearchBox.Text;
+        ClearExplorerSearchBtn.Visibility = string.IsNullOrEmpty(q) ? Visibility.Collapsed : Visibility.Visible;
+        _suppressSearchEvent = false;
+        SearchTextChanged?.Invoke(q);
+    }
+    private void OnExplorerSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressSearchEvent) return;
+        var q = ExplorerSearchBox.Text.Trim();
+        _suppressSearchEvent = true;
+        CinemaSearchBox.Text = ExplorerSearchBox.Text;
+        ClearExplorerSearchBtn.Visibility = string.IsNullOrEmpty(q) ? Visibility.Collapsed : Visibility.Visible;
+        _suppressSearchEvent = false;
+        SearchTextChanged?.Invoke(q);
+    }
+    private void OnClearExplorerSearchClick(object sender, RoutedEventArgs e)
+    {
+        ExplorerSearchBox.Text = string.Empty;
+        ExplorerSearchBox.Focus();
     }
     private void OnSearchKeyDown(object sender, KeyEventArgs e)
     {
@@ -433,9 +675,45 @@ public partial class CinemaHudOverlay : UserControl
             e.Handled = true;
         }
     }
-    private void OnCategoryChipClick(object sender, RoutedEventArgs e)
+    private void OnExplorerSearchKeyDown(object sender, KeyEventArgs e)
     {
-        if (sender is Button btn && btn.Tag is string cat) CategorySelected?.Invoke(cat);
+        if (e.Key == Key.Escape)
+        {
+            if (!string.IsNullOrEmpty(ExplorerSearchBox.Text))
+            {
+                ExplorerSearchBox.Text = string.Empty;
+            }
+            else
+            {
+                SetChannelExplorerOpen(false, animate: true);
+            }
+            e.Handled = true;
+        }
+    }
+    private void OnQuickDockCategoryClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string cat)
+        {
+            CategorySelected?.Invoke(cat);
+            DockScrollViewer.ScrollToHorizontalOffset(0);
+        }
+    }
+    private void OnDockCategoryComboChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressCategoryCombo) return;
+        if (DockCategoryCombo.SelectedItem is CinemaCategoryOption opt)
+        {
+            CategorySelected?.Invoke(opt.Name);
+            DockScrollViewer.ScrollToHorizontalOffset(0);
+        }
+    }
+    private void OnExplorerCategoryClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement el && el.Tag is string cat)
+        {
+            CategorySelected?.Invoke(cat);
+            e.Handled = true;
+        }
     }
     private void OnDockCardClick(object sender, MouseButtonEventArgs e)
     {
@@ -444,6 +722,35 @@ public partial class CinemaHudOverlay : UserControl
             ShowHud();
             ChannelSelected?.Invoke(ch);
             e.Handled = true;
+        }
+    }
+    private void OnExplorerChannelClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement el && el.Tag is Channel ch)
+        {
+            ChannelSelected?.Invoke(ch);
+            if (!_keepExplorerOpen)
+            {
+                SetChannelExplorerOpen(false, animate: true);
+            }
+            e.Handled = true;
+        }
+    }
+    private void OnExplorerFavClick(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is Button btn && btn.Tag is string channelId)
+        {
+            ChannelFavoriteToggled?.Invoke(channelId);
+        }
+    }
+    private void OnExplorerMultiClick(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is Button btn && btn.Tag is Channel ch)
+        {
+            SetChannelExplorerOpen(false, animate: false);
+            ChannelMultiStreamRequested?.Invoke(ch);
         }
     }
     private void OnDockCardRightClick(object sender, MouseButtonEventArgs e)
@@ -455,9 +762,9 @@ public partial class CinemaHudOverlay : UserControl
         }
     }
     private void OnDockScrollLeftClick(object sender, RoutedEventArgs e) =>
-        DockScrollViewer.ScrollToHorizontalOffset(Math.Max(0, DockScrollViewer.HorizontalOffset - 320));
+        DockScrollViewer.ScrollToHorizontalOffset(Math.Max(0, DockScrollViewer.HorizontalOffset - 490));
     private void OnDockScrollRightClick(object sender, RoutedEventArgs e) =>
-        DockScrollViewer.ScrollToHorizontalOffset(DockScrollViewer.HorizontalOffset + 320);
+        DockScrollViewer.ScrollToHorizontalOffset(DockScrollViewer.HorizontalOffset + 490);
     private void OnHorizontalWheel(object sender, MouseWheelEventArgs e)
     {
         if (sender is ScrollViewer sv)

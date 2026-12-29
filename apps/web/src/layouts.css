@@ -537,10 +537,9 @@
 .cinema-live-chip {
   position: fixed;
   left: 24px;
-  top: 50%;
-  transform: translateY(-60%);
+  top: 88px;
   z-index: 18;
-  width: min(290px, 34vw);
+  width: min(300px, 34vw);
   padding: 16px 18px;
   border-radius: 16px;
   background: rgba(15, 15, 20, 0.68);
@@ -666,24 +665,33 @@
   transform: translateX(-50%);
   bottom: 18px;
   z-index: 20;
-  width: min(1040px, 94vw);
+  width: min(1100px, 95vw);
   padding: 10px 14px 12px;
   border-radius: 20px;
-  background: rgba(14, 14, 18, 0.72);
+  background: rgba(14, 14, 18, 0.76);
   backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.14);
   transition: opacity 0.25s;
 }
 
+.cinema-dock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  flex-wrap: wrap;
+}
+
 .cinema-dock-cats {
   display: flex;
+  align-items: center;
   gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 8px;
+  flex-wrap: wrap;
 }
 
 .cinema-dock-cats button {
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
   border: 0;
   background: rgba(255, 255, 255, 0.08);
@@ -694,16 +702,295 @@
 }
 
 .cinema-dock-cats button.active {
-  background: rgba(245, 158, 11, 0.28);
-  color: #fcd34d;
+  background: #f59e0b;
+  color: #050507;
   font-weight: 700;
+}
+
+.cinema-dock-select {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fafaf9;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  max-width: 240px;
+}
+
+.cinema-dock-select option {
+  background: #111116;
+  color: #fafaf9;
+}
+
+.cinema-open-explorer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cinema-open-explorer-btn:hover {
+  background: rgba(245, 158, 11, 0.34);
+}
+
+.cinema-dock-carousel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+}
+
+.cinema-dock-arrow {
+  width: 34px;
+  height: 82px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fafaf9;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.cinema-dock-arrow:hover {
+  background: rgba(245, 158, 11, 0.25);
+  border-color: rgba(245, 158, 11, 0.55);
 }
 
 .cinema-dock-strip {
   display: flex;
   gap: 10px;
   overflow-x: auto;
-  padding-bottom: 2px;
+  padding-bottom: 4px;
+  scroll-behavior: smooth;
+}
+
+/* Two-pane mouse-friendly Channel Explorer */
+.cinema-explorer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  background: rgba(5, 5, 7, 0.56);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  padding: 78px 28px 26px;
+}
+
+.cinema-explorer-panel {
+  width: min(1120px, 100%);
+  height: 100%;
+  background: rgba(11, 12, 17, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 22px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+  min-height: 0;
+}
+
+.cinema-explorer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.cinema-explorer-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cinema-explorer-title h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.cinema-explorer-search {
+  flex: 1;
+  min-width: 220px;
+  max-width: 440px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.cinema-explorer-search input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: #fafaf9;
+  font-size: 13.5px;
+}
+
+.cinema-explorer-search button {
+  background: transparent;
+  border: 0;
+  color: #a8a29e;
+  cursor: pointer;
+}
+
+.cinema-explorer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.cinema-cta-glass.sm {
+  padding: 7px 13px;
+  font-size: 12.5px;
+}
+
+.cinema-cta-glass.sm.active {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+.cinema-explorer-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 14px;
+}
+
+.cinema-explorer-cats {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 8px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cinema-explorer-cats button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #d6d3d1;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.cinema-explorer-cats button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.cinema-explorer-cats button.active {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fff;
+  font-weight: 700;
+}
+
+.cinema-explorer-cats small {
+  background: rgba(255, 255, 255, 0.1);
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.cinema-explorer-list {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 10px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cinema-explorer-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+}
+
+.cinema-explorer-row:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.cinema-explorer-row.active {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: #f59e0b;
+}
+
+.cinema-explorer-logo {
+  width: 48px;
+  height: 36px;
+  border-radius: 7px;
+  background: #1a1815;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-weight: 800;
+  color: #fcd34d;
+  flex-shrink: 0;
+}
+
+.cinema-explorer-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cinema-explorer-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.cinema-explorer-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cinema-explorer-meta small {
+  display: block;
+  color: #a8a29e;
+  font-size: 11.5px;
+  margin-top: 2px;
+}
+
+@media (max-width: 720px) {
+  .cinema-explorer-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 160px minmax(0, 1fr);
+  }
 }
 
 .cinema-dock-card {
